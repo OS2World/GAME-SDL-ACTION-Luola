@@ -45,7 +45,7 @@ SFont_Font* SFont_InitFont(SDL_Surface* Surface)
 
     SDL_LockSurface(Surface);
 
-    pink = SDL_MapRGB(Surface->format, 255, 0, 255);
+    pink = SDL_MapSurfaceRGB(Surface, 255, 0, 255);
     while (x < Surface->w) {
 	if (getpixel(Surface, x, 0) == pink) { 
     	    Font->CharPos[i++]=x;
@@ -59,14 +59,14 @@ SFont_Font* SFont_InitFont(SDL_Surface* Surface)
     
     pixel = getpixel(Surface, 0, Surface->h-1);
     SDL_UnlockSurface(Surface);
-    SDL_SetColorKey(Surface, SDL_SRCCOLORKEY, pixel);
+    SDL12_SetColorKey(Surface, SDL_SRCCOLORKEY, pixel);
 
     return Font;
 }
 
 void SFont_FreeFont(SFont_Font* FontInfo)
 {
-    SDL_FreeSurface(FontInfo->Surface);
+    SDL_DestroySurface(FontInfo->Surface);
     free(FontInfo);
 }
 
@@ -125,7 +125,7 @@ void SFont_Write(SDL_Surface *Surface, const SFont_Font *Font,
                 srcrect.x,
                 (Uint32*)Surface->pixels+dstrect.y*Surface->w+dstrect.x,
                 srcrect.w,srcrect.h,
-                Font->Surface->w,Surface->w,Font->Surface->format->Amask);
+                Font->Surface->w,Surface->w,SDL_GetPixelFormatDetails(Font->Surface->format)->Amask);
     } else {
         SDL_BlitSurface(Font->Surface, &srcrect, Surface, &dstrect); 
     }

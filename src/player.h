@@ -24,7 +24,12 @@
 #ifndef PLAYER_H
 #define PLAYER_H
 
-#include "SDL.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <SDL3/SDL.h>
+#include "sdl12_compat.h"
 #include "intro.h"
 #include "font.h"
 #include "weapon.h"
@@ -100,7 +105,7 @@ extern void set_team(int plr, int team);
 extern int same_team(int plr1, int plr2);
 
 /* Input */
-extern void player_keyhandler (SDL_KeyboardEvent * event, Uint8 type);
+extern void player_keyhandler (SDL_KeyboardEvent * event, Uint32 type);
 extern void player_joybuttonhandler (SDL_JoyButtonEvent * button);
 extern void player_joyaxishandler (SDL_JoyAxisEvent * axis);
 

@@ -24,7 +24,7 @@
 #ifndef LDAT_H
 #define LDAT_H
 
-#include "SDL_rwops.h"
+#include <SDL3/SDL_iostream.h>
 
 #define LDAT_MAJOR	0x01
 #define LDAT_MINOR	0x00
@@ -35,7 +35,7 @@ typedef struct LDAT_Block {
     Uint16 index;
     Uint32 size;
     Uint32 pos;
-    SDL_RWops *data;            /* cache */
+    SDL_IOStream *data;            /* cache */
 
     struct LDAT_Block *prev;
     struct LDAT_Block *next;
@@ -46,7 +46,7 @@ typedef struct {
     LDAT_Block *catalog;
     Uint16 items;
     Uint32 catalog_size;
-    SDL_RWops *data;
+    SDL_IOStream *data;
 } LDAT;
 
 
@@ -54,8 +54,8 @@ typedef struct {
 /* Check if a file is an LDAT archive */
 extern int is_ldat(const char *filename);
 
-/* Open an SDL_RWops for reading */
-extern LDAT *ldat_open_rw (SDL_RWops * rw);
+/* Open an SDL_IOStream for reading */
+extern LDAT *ldat_open_rw (SDL_IOStream * rw);
 
 /* Open a file for reading */
 extern LDAT *ldat_open_file (const char *filename);
@@ -63,8 +63,8 @@ extern LDAT *ldat_open_file (const char *filename);
 /* Creates an empty LDAT structure */
 extern LDAT *ldat_create (void);
 
-/* Save LDAT into an SDL_RWops */
-extern int ldat_save_rw (LDAT * ldat, SDL_RWops * rw);
+/* Save LDAT into an SDL_IOStream */
+extern int ldat_save_rw (LDAT * ldat, SDL_IOStream * rw);
 
 /* Save LDAT into a file */
 extern int ldat_save_file (LDAT * ldat,const char *filename);
@@ -77,7 +77,7 @@ extern void ldat_free (LDAT * ldat);
 
 /** LDAT reading functions **/
 /* Get a file from the archive */
-extern SDL_RWops *ldat_get_item (const LDAT * ldat, const char *id, int item);
+extern SDL_IOStream *ldat_get_item (const LDAT * ldat, const char *id, int item);
 
 /* Get the length of the item */
 extern int ldat_get_item_length (const LDAT * ldat, const char *id, int item);
@@ -89,7 +89,7 @@ extern int ldat_get_item_count (const LDAT * ldat, const char *id);
 extern LDAT_Block *ldat_find_item (const LDAT * ldat, const char *id, int item);
 /** LDAT writing functions **/
 /* Put a file into the archive */
-extern void ldat_put_item (LDAT * ldat, char *id, int item, SDL_RWops * data,
+extern void ldat_put_item (LDAT * ldat, char *id, int item, SDL_IOStream * data,
                     Uint32 len);
 
 #endif

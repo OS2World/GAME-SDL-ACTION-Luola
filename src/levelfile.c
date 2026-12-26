@@ -28,7 +28,12 @@
 #include <sys\syslimits.h>
 #endif
 
-#include "SDL.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <SDL3/SDL.h>
+#include "sdl12_compat.h"
 
 #include "console.h"
 #include "levelfile.h"
@@ -210,7 +215,7 @@ SDL_Surface *load_level_art (struct LevelFile *level) {
 
         tmpart = load_image (samepath(level->filename,filename), 0, T_OPAQUE);
     } else { /* Level files are stored in an LDAT file */
-        SDL_RWops *rw;
+        SDL_IOStream *rw;
         if (ldat_find_item (level->ldat, "ARTWORK", level->index))
             rw = ldat_get_item (level->ldat, "ARTWORK", level->index);
         else /* If the artwork is not present, get the collisionmap */
@@ -221,7 +226,7 @@ SDL_Surface *load_level_art (struct LevelFile *level) {
             level->settings->mainblock.zoom != 1.0) {
         art = zoom_surface(tmpart, level->settings->mainblock.aspect,
                     level->settings->mainblock.zoom);
-        SDL_FreeSurface (tmpart);
+        SDL_DestroySurface (tmpart);
     } else {
         art = tmpart;
     }
@@ -243,7 +248,7 @@ SDL_Surface *load_level_coll (struct LevelFile * level) {
         }
         tmpcoll = load_image (samepath(level->filename,filename), 0, T_NONE);
     } else {                    /* Level files are stored in an LDAT file */
-        SDL_RWops *rw;
+        SDL_IOStream *rw;
         rw = ldat_get_item (level->ldat, "COLLISION", level->index);
         if(!rw) {
             fprintf(stderr,"%s: no collisionmap present\n",level->filename);
@@ -251,16 +256,16 @@ SDL_Surface *load_level_coll (struct LevelFile * level) {
         }
         tmpcoll = load_image_rw (rw, 0, T_NONE);
     }
-    if(tmpcoll->format->palette==NULL) {
+    if(SDL_GetSurfacePalette(tmpcoll)==NULL) {
         fprintf(stderr, "%s: collisionmap doesn't have a palette\n",level->filename);
-        SDL_FreeSurface(tmpcoll);
+        SDL_DestroySurface(tmpcoll);
         return NULL;
     }
     if (level->settings->mainblock.aspect != 1.0 ||
             level->settings->mainblock.zoom != 1.0) {
         coll = zoom_surface(tmpcoll,level->settings->mainblock.aspect,
                      level->settings->mainblock.zoom);
-        SDL_FreeSurface (tmpcoll);
+        SDL_DestroySurface (tmpcoll);
     } else
         coll = tmpcoll;
     return coll;

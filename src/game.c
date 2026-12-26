@@ -25,7 +25,12 @@
 #include <string.h>
 #include <stdio.h>
 #include <dirent.h>
-#include <SDL.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <SDL3/SDL.h>
+#include "sdl12_compat.h"
 
 #include "startup.h"
 #include "console.h"
@@ -59,10 +64,10 @@ void init_game (LDAT *miscfile)
         recolor (gam_filler, 0.4, 0.4, 0.4, 1.0);
 
     /* Set up the default keys */
-    game_settings.controller[0].keys[0] = SDLK_w;
-    game_settings.controller[0].keys[1] = SDLK_s;
-    game_settings.controller[0].keys[2] = SDLK_a;
-    game_settings.controller[0].keys[3] = SDLK_d;
+    game_settings.controller[0].keys[0] = SDLK_W;
+    game_settings.controller[0].keys[1] = SDLK_S;
+    game_settings.controller[0].keys[2] = SDLK_A;
+    game_settings.controller[0].keys[3] = SDLK_D;
     game_settings.controller[0].keys[4] = SDLK_LSHIFT;
     game_settings.controller[0].keys[5] = SDLK_LCTRL;
 
@@ -73,19 +78,19 @@ void init_game (LDAT *miscfile)
     game_settings.controller[1].keys[4] = SDLK_RSHIFT;
     game_settings.controller[1].keys[5] = SDLK_RCTRL;
 
-    game_settings.controller[2].keys[0] = SDLK_i;
-    game_settings.controller[2].keys[1] = SDLK_k;
-    game_settings.controller[2].keys[2] = SDLK_j;
-    game_settings.controller[2].keys[3] = SDLK_l;
-    game_settings.controller[2].keys[4] = SDLK_y;
-    game_settings.controller[2].keys[5] = SDLK_h;
+    game_settings.controller[2].keys[0] = SDLK_I;
+    game_settings.controller[2].keys[1] = SDLK_K;
+    game_settings.controller[2].keys[2] = SDLK_J;
+    game_settings.controller[2].keys[3] = SDLK_L;
+    game_settings.controller[2].keys[4] = SDLK_Y;
+    game_settings.controller[2].keys[5] = SDLK_H;
 
-    game_settings.controller[3].keys[0] = SDLK_KP8;
-    game_settings.controller[3].keys[1] = SDLK_KP5;
-    game_settings.controller[3].keys[2] = SDLK_KP4;
-    game_settings.controller[3].keys[3] = SDLK_KP6;
-    game_settings.controller[3].keys[4] = SDLK_KP1;
-    game_settings.controller[3].keys[5] = SDLK_KP2;
+    game_settings.controller[3].keys[0] = SDLK_KP_8;
+    game_settings.controller[3].keys[1] = SDLK_KP_5;
+    game_settings.controller[3].keys[2] = SDLK_KP_4;
+    game_settings.controller[3].keys[3] = SDLK_KP_6;
+    game_settings.controller[3].keys[4] = SDLK_KP_1;
+    game_settings.controller[3].keys[5] = SDLK_KP_2;
 
     for (p = 0; p < 4; p++) {
         game_settings.controller[p].number = 0;
@@ -326,7 +331,7 @@ void fill_player_screens (void) {
             }
         }
     } else {
-        SDL_FillRect (screen, NULL, 0);
+        SDL_FillSurfaceRect (screen, NULL, 0);
     }
     SDL_UpdateRect (screen, 0, 0, 0, 0);
 }
@@ -340,53 +345,53 @@ void game_eventloop (void) {
     while (game_loop) {
         while (SDL_PollEvent (&Event)) {
             switch (Event.type) {
-            case SDL_KEYDOWN:
+            case SDL_EVENT_KEY_DOWN:
                 /* Key down event */
-                if (Event.key.keysym.sym == SDLK_ESCAPE) return;
-                else if (Event.key.keysym.sym == SDLK_F1)
+                if (Event.key.key == SDLK_ESCAPE) return;
+                else if (Event.key.key == SDLK_F1)
                     radars_visible = !radars_visible;
-                else if (Event.key.keysym.sym == SDLK_F5) {
+                else if (Event.key.key == SDLK_F5) {
                     game_settings.sound_vol -= 10;
                     if(game_settings.sound_vol<0) game_settings.sound_vol=0;
                     audio_setsndvolume(game_settings.sound_vol);
                     playwave(WAV_BLIP);
-                } else if (Event.key.keysym.sym == SDLK_F6) {
+                } else if (Event.key.key == SDLK_F6) {
                     game_settings.sound_vol += 10;
                     if(game_settings.sound_vol>128) game_settings.sound_vol=128;
                     audio_setsndvolume(game_settings.sound_vol);
                     playwave(WAV_BLIP);
-                } else if (Event.key.keysym.sym == SDLK_F7) {
+                } else if (Event.key.key == SDLK_F7) {
                     game_settings.music_vol -= 10;
                     if(game_settings.music_vol<0) game_settings.music_vol=0;
                     audio_setmusvolume(game_settings.music_vol);
                     playwave(WAV_BLIP2);
-                } else if (Event.key.keysym.sym == SDLK_F8) {
+                } else if (Event.key.key == SDLK_F8) {
                     game_settings.music_vol += 10;
                     if(game_settings.music_vol>128) game_settings.music_vol=128;
                     audio_setmusvolume(game_settings.music_vol);
                     playwave(WAV_BLIP2);
-                } else if (Event.key.keysym.sym == SDLK_F11)
+                } else if (Event.key.key == SDLK_F11)
                     screenshot ();
-                else if (Event.key.keysym.sym == SDLK_PAUSE)
+                else if (Event.key.key == SDLK_PAUSE)
                     is_not_paused = pause_game ();
 
-            case SDL_KEYUP:
+            case SDL_EVENT_KEY_UP:
                 /* Key up event. Fall through from key down */
-                if (Event.key.keysym.sym == SDLK_RETURN
-                         && Event.type == SDL_KEYUP
-                         && (Event.key.keysym.mod & (KMOD_LALT|KMOD_RALT)))
+                if (Event.key.key == SDLK_RETURN
+                         && Event.type == SDL_EVENT_KEY_UP
+                         && (Event.key.mod & (SDL_KMOD_LALT|SDL_KMOD_RALT)))
                     toggle_fullscreen();
                 else
                     player_keyhandler (&Event.key, Event.type);
                 break;
-            case SDL_JOYBUTTONDOWN:
-            case SDL_JOYBUTTONUP:
+            case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
+            case SDL_EVENT_JOYSTICK_BUTTON_UP:
                 player_joybuttonhandler (&Event.jbutton);
                 break;
-            case SDL_JOYAXISMOTION:
+            case SDL_EVENT_JOYSTICK_AXIS_MOTION:
                 player_joyaxishandler (&Event.jaxis);
                 break;
-            case SDL_QUIT:
+            case SDL_EVENT_QUIT:
                 exit(0);
             default:
                 break;

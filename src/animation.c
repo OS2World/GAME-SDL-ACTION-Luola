@@ -22,7 +22,12 @@
  */
 
 #include <stdlib.h>
-#include "SDL.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <SDL3/SDL.h>
+#include "sdl12_compat.h"
 
 #include "fs.h"
 #include "console.h"
@@ -291,17 +296,17 @@ static void fade_plr_screen(int plr,Uint8 opacity)
     rect.w = cam_rects[plr].w;
     rect.h = cam_rects[plr].h*opacity/510;
 
-    SDL_FillRect(screen,&rect,0);
+    SDL_FillSurfaceRect(screen,&rect,0);
     rect.y+=cam_rects[plr].h-rect.h;
-    SDL_FillRect(screen,&rect,0);
+    SDL_FillSurfaceRect(screen,&rect,0);
 
     rect.y = viewport_rects[plr].y+rect.h;
     rect.h = cam_rects[plr].h-rect.h*2;
     rect.w = cam_rects[plr].w*opacity/510;
 
-    SDL_FillRect(screen,&rect,0);
+    SDL_FillSurfaceRect(screen,&rect,0);
     rect.x+=cam_rects[plr].w-rect.w;
-    SDL_FillRect(screen,&rect,0);
+    SDL_FillSurfaceRect(screen,&rect,0);
 #endif
     msg.x = viewport_rects[plr].x + cam_rects[plr].w/2 - plr_messages[plr]->w/2;
     msg.y = viewport_rects[plr].y + cam_rects[plr].h/2 - plr_messages[plr]->h/2;
@@ -347,7 +352,7 @@ int pause_game (void)
                 SDL_BlitSurface(pause_msg,NULL,screen,&msg_rect);
             }
         SDL_UpdateRects (screen, anim_rects, anim_update_rects);
-        SDL_FreeSurface(pause_msg);
+        SDL_DestroySurface(pause_msg);
     }
     return !anim_gamepaused;
 }

@@ -24,10 +24,15 @@
 #ifndef LCMAP_H
 #define LCMAP_H
 
-#include "SDL.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <SDL3/SDL.h>
+#include "sdl12_compat.h"
 
 extern SDL_Surface *lcmap_to_surface (Uint8 * lcmap, int len);
-extern SDL_Surface *lcmap_to_surface_rw (SDL_RWops * rw);
+extern SDL_Surface *lcmap_to_surface_rw (SDL_IOStream * rw);
 extern Uint8 *surface_to_lcmap (Uint32 * len, SDL_Surface * surface);
 
 #endif

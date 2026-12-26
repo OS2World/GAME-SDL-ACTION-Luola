@@ -32,8 +32,13 @@
 #include <sys\syslimits.h>
 #endif
 
-#include "SDL.h"
-#include "SDL_image.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <SDL3/SDL.h>
+#include "sdl12_compat.h"
+#include <SDL3_image/SDL_image.h>
 
 #include "console.h"
 #include "fs.h"
@@ -190,8 +195,8 @@ SDL_Surface *load_image (const char *filename, int allownull,
                          Transparency transparency)
 {
     SDL_Surface *image;
-    SDL_RWops *rw;
-    rw = SDL_RWFromFile (filename, "rb");
+    SDL_IOStream *rw;
+    rw = SDL_IOFromFile (filename, "rb");
     if (rw == NULL) {
         if (allownull == 0) {
             fprintf (stderr,"Unable to open image \"%s\"\n%s:\n",
@@ -201,21 +206,21 @@ SDL_Surface *load_image (const char *filename, int allownull,
         return NULL;
     }
     image = load_image_rw (rw, allownull, transparency);
-    SDL_FreeRW (rw);
+    SDL_CloseIO (rw);
     return image;
 }
 
 /* This function loads an image not supported by SDL_Image */
 /* Returns NULL if Luola doesn't recognize the file type */
 /* Currently, only LMAP is supported */
-static SDL_Surface *load_luola_image_rw (SDL_RWops * rw)
+static SDL_Surface *load_luola_image_rw (SDL_IOStream * rw)
 {
     SDL_Surface *image = NULL;
     char magic[5];
     int start;
-    start = SDL_RWtell (rw);
-    if (SDL_RWread (rw, magic, 1, 5)) {
-        SDL_RWseek (rw, start, SEEK_SET);
+    start = SDL_TellIO (rw);
+    if (LRW_Read (rw, magic, 1, 5)) {
+        SDL_SeekIO (rw, start, SEEK_SET);
         if (strncmp (magic, "LCMAP", 5) == 0) { /* image is an LCMAP */
             image = lcmap_to_surface_rw (rw);
         }
@@ -223,8 +228,8 @@ static SDL_Surface *load_luola_image_rw (SDL_RWops * rw)
     return image;
 }
 
-/* Load an image from SDL_RWops */
-SDL_Surface *load_image_rw (SDL_RWops * rw, int allownull,
+/* Load an image from SDL_IOStream */
+SDL_Surface *load_image_rw (SDL_IOStream * rw, int allownull,
                             Transparency transparency)
 {
     SDL_Surface *tmp, *conv = NULL;
@@ -232,10 +237,10 @@ SDL_Surface *load_image_rw (SDL_RWops * rw, int allownull,
     /* Check if Luola can load the image itself (LCMAP ?) */
     tmp = load_luola_image_rw (rw);
     if (tmp == NULL) /* If not, then use SDL_image */
-        tmp = IMG_Load_RW (rw, 0);
+        tmp = IMG_Load_IO (rw, false);
     if (tmp == NULL) {
         if (allownull == 0) {
-            fprintf (stderr,"Unable to load image from SDL_RWops\n%s\n",
+            fprintf (stderr,"Unable to load image from SDL_IOStream\n%s\n",
                     SDL_GetError ());
             exit (1);
         }
@@ -245,7 +250,7 @@ SDL_Surface *load_image_rw (SDL_RWops * rw, int allownull,
     /* Set transparency options */
     if (transparency == T_COLORKEY) {
         Uint32 ck;
-        switch (tmp->format->BytesPerPixel) {
+        switch (SDL_BYTESPERPIXEL(tmp->format)) {
         case 1:
             ck = *((Uint8 *) tmp->pixels);
             break;
@@ -254,10 +259,10 @@ SDL_Surface *load_image_rw (SDL_RWops * rw, int allownull,
             break;
         case 3:{
                 Uint8 r, g, b;
-                r = *(((Uint8 *) tmp->pixels) + tmp->format->Rshift / 8);
-                g = *(((Uint8 *) tmp->pixels) + tmp->format->Gshift / 8);
-                b = *(((Uint8 *) tmp->pixels) + tmp->format->Bshift / 8);
-                ck = SDL_MapRGB (tmp->format, r, g, b);
+                r = *(((Uint8 *) tmp->pixels) + SDL_GetPixelFormatDetails(tmp->format)->Rshift / 8);
+                g = *(((Uint8 *) tmp->pixels) + SDL_GetPixelFormatDetails(tmp->format)->Gshift / 8);
+                b = *(((Uint8 *) tmp->pixels) + SDL_GetPixelFormatDetails(tmp->format)->Bshift / 8);
+                ck = SDL_MapSurfaceRGB(tmp, r, g, b);
             }
             break;
         case 4:
@@ -266,7 +271,7 @@ SDL_Surface *load_image_rw (SDL_RWops * rw, int allownull,
         default:
             ck = 0;
         }
-        SDL_SetColorKey (tmp, SDL_SRCCOLORKEY | SDL_RLEACCEL, ck);
+        SDL_SetSurfaceColorKey (tmp, SDL_SRCCOLORKEY | SDL_RLEACCEL, ck);
     }
     if (transparency == T_ALPHA)
         conv = SDL_DisplayFormatAlpha (tmp);
@@ -276,7 +281,7 @@ SDL_Surface *load_image_rw (SDL_RWops * rw, int allownull,
     if (conv == NULL)
         conv = tmp;
     else
-        SDL_FreeSurface (tmp);
+        SDL_DestroySurface (tmp);
 
     if (tmp == NULL) {
         fprintf (stderr,"Could not convert image to screen format! %s\n",
@@ -293,7 +298,7 @@ SDL_Surface **load_image_array (LDAT * datafile, int allownull,
                                 int *count)
 {
     SDL_Surface **surfaces;
-    SDL_RWops *data;
+    SDL_IOStream *data;
     int r;
     *count = ldat_get_item_count(datafile, id);
     if(*count==0) {
@@ -316,7 +321,7 @@ SDL_Surface *load_image_ldat (LDAT * datafile, int allownull,
                               Transparency transparency, const char *id,
                               int index)
 {
-    SDL_RWops *data;
+    SDL_IOStream *data;
     data = ldat_get_item (datafile, id, index);
     if (data == NULL) {
         if (allownull)

@@ -33,7 +33,7 @@
 #include "SFont.h"
 
 #ifdef HAVE_LIBSDL_TTF
-#include "SDL_ttf.h"
+#include <SDL3_ttf/SDL_ttf.h>
 #else
 typedef void TTF_Font;
 #endif
@@ -131,7 +131,7 @@ int init_font (void) {
     use_sfont = 1;
 #ifdef HAVE_LIBSDL_TTF
     /* Initialize SDL_ttf */
-    if (luola_options.sfont || TTF_Init () < 0) {
+    if (luola_options.sfont || !TTF_Init ()) {
         if (luola_options.sfont == 0) {
             printf ("Couldn't initialize SDL_ttf: %s\n", SDL_GetError ());
             printf ("Reverting to built-in SFont.\n");
@@ -175,9 +175,9 @@ int init_font (void) {
             } else
                 use_sfont = 0;
             /* Set functions pointers */
-            ttf_sizetext = TTF_SizeText;
-            ttf_rendertext_blended = TTF_RenderText_Blended;
-            MENU_SPACING = TTF_FontHeight (tfont_big);
+            ttf_sizetext = luola_sizetext;
+            ttf_rendertext_blended = luola_rendertext;
+            MENU_SPACING = TTF_GetFontHeight (tfont_big);
         }
     }
 #endif
@@ -234,14 +234,14 @@ void putstring_direct (SDL_Surface * surface, FontSize size, int x, int y,
             SFont_Write (fontsurface, font.sfont, 0, 0, text,1);
             recolor (fontsurface, color.r / 255.0, color.g / 255.0,
                      color.b / 255.0, 1.0);
-            SDL_SetColorKey (fontsurface, SDL_SRCCOLORKEY, 0);
+            SDL_SetSurfaceColorKey (fontsurface, SDL_SRCCOLORKEY, 0);
             SDL_BlitSurface (fontsurface, NULL, surface, &rect);
-            SDL_FreeSurface (fontsurface);
+            SDL_DestroySurface (fontsurface);
         }
     } else {                    /* SDL_ttf version */
         fontsurface = ttf_rendertext_blended (font.tfont, text, color);
         SDL_BlitSurface (fontsurface, NULL, surface, &rect);
-        SDL_FreeSurface (fontsurface);
+        SDL_DestroySurface (fontsurface);
     }
 }
 
@@ -295,7 +295,7 @@ int font_height (FontSize size)
     }
 #ifdef HAVE_LIBSDL_TTF
     else {
-        return TTF_FontHeight (font.tfont);
+        return TTF_GetFontHeight (font.tfont);
     }
 #endif
     return 0;

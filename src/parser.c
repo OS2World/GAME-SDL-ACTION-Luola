@@ -24,8 +24,13 @@
 #include <string.h>
 #include <stdio.h>
 
-#include "SDL.h"
-#include "SDL_rwops.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <SDL3/SDL.h>
+#include "sdl12_compat.h"
+#include <SDL3/SDL_iostream.h>
 
 #include "parser.h"
 
@@ -79,7 +84,7 @@ static int split_string (char *str, char delim, char **left, char **right)
 /*** Read a single line from file, removing comments and empty lines ***/
 /* Line is read up to EOL, EOF or len. Number of bytes read is substracted
  * from len. */
-static char *read_line(SDL_RWops *rw,size_t *len) {
+static char *read_line(SDL_IOStream *rw,size_t *len) {
     char tmps[512],*line;
     size_t limit=sizeof(tmps),read=0;
 
@@ -87,7 +92,7 @@ static char *read_line(SDL_RWops *rw,size_t *len) {
         limit = *len;
 
     while(read<limit) {
-        if(SDL_RWread(rw,tmps+read,1,1)!=1) break;
+        if(LRW_Read(rw,tmps+read,1,1)!=1) break;
         read++;
         if(tmps[read-1]=='\n') break;
     }
@@ -108,7 +113,7 @@ static char *read_line(SDL_RWops *rw,size_t *len) {
 
 /*** Read and parse a configuration file ***/
 struct dllist *read_config_file(const char *filename,int quiet) {
-    SDL_RWops *rw = SDL_RWFromFile(filename,"r");
+    SDL_IOStream *rw = SDL_IOFromFile(filename,"r");
     struct dllist *config;
 
     if(!rw) {
@@ -118,13 +123,13 @@ struct dllist *read_config_file(const char *filename,int quiet) {
     }
 
     config = read_config_rw(rw,0,quiet);
-    SDL_FreeRW(rw);
+    SDL_CloseIO(rw);
 
     return config;
 }
 
-/*** Read and parse a configuration file from an SDL_RWops ***/
-struct dllist *read_config_rw(SDL_RWops *rw,size_t len,int quiet) {
+/*** Read and parse a configuration file from an SDL_IOStream ***/
+struct dllist *read_config_rw(SDL_IOStream *rw,size_t len,int quiet) {
 	struct ConfigBlock *block=NULL;
 	struct dllist *blocks=NULL;
     size_t *length;

@@ -87,7 +87,7 @@ struct Menu *create_menu(int id,struct Menu *parent,
 static void item_update_cache(struct MenuItem *i) {
     const char *format=NULL;
     if(i->label.cache)
-        SDL_FreeSurface(i->label.cache);
+        SDL_DestroySurface(i->label.cache);
     switch(i->label.type) {
         case MNU_TXT_STR: format = i->label.txt.text; break;
         case MNU_TXT_FUNC: format = i->label.txt.function(i); break;
@@ -143,7 +143,7 @@ struct MenuItem *add_menu_item(struct Menu *menu,MenuItemType type, int id,
 static void free_menu_item(void *data) {
     struct MenuItem *item=data;
     if(item->label.cache)
-        SDL_FreeSurface(item->label.cache);
+        SDL_DestroySurface(item->label.cache);
     dllist_free(item->icons,free);
     if(item->type == MNU_ITEM_SUBMENU)
         free_menu((struct Menu*)item->value.value);
@@ -184,7 +184,7 @@ void flush_menu(struct Menu *menu) {
     while(child) {
         struct MenuItem *i=child->data;
         if(i->label.cache) {
-            SDL_FreeSurface(i->label.cache);
+            SDL_DestroySurface(i->label.cache);
             i->label.cache = NULL;
         }
         if(i->type == MNU_ITEM_SUBMENU)

@@ -25,8 +25,13 @@
 #include <string.h>
 #include <stdlib.h>
 
-#include "SDL.h"
-#include "SDL_endian.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <SDL3/SDL.h>
+#include "sdl12_compat.h"
+#include <SDL3/SDL_endian.h>
 
 #include "ldat.h"
 
@@ -37,25 +42,25 @@
  * with error checking
  */
 #if SDL_BYTEORDER != SDL_LIL_ENDIAN
-int Luola_ReadLE16(SDL_RWops *src,Uint16 *value)
+int Luola_ReadLE16(SDL_IOStream *src,Uint16 *value)
 {
-    if(SDL_RWread(src, value, 2, 1)==-1) return -1;
+    if(LRW_Read(src, value, 2, 1)==-1) return -1;
     *value = SDL_Swap16(*value);
     return 2;
 
 }
 
-int Luola_ReadLE32(SDL_RWops *src,Uint32 *value)
+int Luola_ReadLE32(SDL_IOStream *src,Uint32 *value)
 {
-    if(SDL_RWread(src, value, 4, 1)==-1) return -1;
+    if(LRW_Read(src, value, 4, 1)==-1) return -1;
     *value = SDL_Swap32(*value);
     return 4;
 
 }
 #else
 
-#define Luola_ReadLE16(src,value) SDL_RWread(src,value,2,1)
-#define Luola_ReadLE32(src,value) SDL_RWread(src,value,4,1)
+#define Luola_ReadLE16(src,value) LRW_Read(src,value,2,1)
+#define Luola_ReadLE32(src,value) LRW_Read(src,value,4,1)
 
 #endif
 
@@ -88,8 +93,8 @@ LDAT *ldat_create (void)
     return newldat;
 }
 
-/* Open an SDL_RWops for reading */
-LDAT *ldat_open_rw (SDL_RWops * rw)
+/* Open an SDL_IOStream for reading */
+LDAT *ldat_open_rw (SDL_IOStream * rw)
 {
     char header[LDAT_MAGIC_LEN];
     LDAT *newldat;
@@ -99,7 +104,7 @@ LDAT *ldat_open_rw (SDL_RWops * rw)
     newldat = ldat_create ();
     newldat->data = rw;
     /* Read header */
-    SDL_RWread (newldat->data, header, 1, LDAT_MAGIC_LEN);
+    LRW_Read (newldat->data, header, 1, LDAT_MAGIC_LEN);
     if (strncmp (header, "LDAT", 4)) {
         fprintf (stderr,"Error: this is not an LDAT archive !\n");
         return NULL;
@@ -119,12 +124,12 @@ LDAT *ldat_open_rw (SDL_RWops * rw)
     for (i = 0; i < itemcount; i++) {
         newblock = malloc (sizeof (LDAT_Block));
         memset (newblock, 0, sizeof (LDAT_Block));
-        if (SDL_RWread (newldat->data, &idlen, 1, 1) == -1) {
+        if (LRW_Read (newldat->data, &idlen, 1, 1) == -1) {
             fprintf (stderr, "(%d) Error occured while reading idlen!\n", i);
             return NULL;
         }
         newblock->ID = malloc (idlen + 1);
-        if (SDL_RWread (newldat->data, newblock->ID, 1, idlen) == -1) {
+        if (LRW_Read (newldat->data, newblock->ID, 1, idlen) == -1) {
             fprintf (stderr, "(%d) Error occured while reading ID string!\n", i);
             return NULL;
         }
@@ -150,7 +155,7 @@ LDAT *ldat_open_rw (SDL_RWops * rw)
             newldat->catalog = newblock;
         }
     }
-    newldat->catalog_size = SDL_RWtell (newldat->data) - LDAT_HEADER_LEN;
+    newldat->catalog_size = SDL_TellIO (newldat->data) - LDAT_HEADER_LEN;
     /* Rewing catalog */
     while (newldat->catalog->prev)
         newldat->catalog = newldat->catalog->prev;
@@ -160,8 +165,8 @@ LDAT *ldat_open_rw (SDL_RWops * rw)
 /* Open a file for reading */
 LDAT *ldat_open_file (const char *filename)
 {
-    SDL_RWops *rw;
-    rw = SDL_RWFromFile (filename, "rb");
+    SDL_IOStream *rw;
+    rw = SDL_IOFromFile (filename, "rb");
     if (rw == NULL) {
         fprintf (stderr, "Could not open file \"%s\"\n", filename);
         return NULL;
@@ -173,7 +178,7 @@ LDAT *ldat_open_file (const char *filename)
 void ldat_close (LDAT * ldat)
 {
     if (ldat->data)
-        SDL_RWclose (ldat->data);
+        SDL_CloseIO (ldat->data);
 }
 
 /* Close and free the LDAT structure */
@@ -185,7 +190,7 @@ void ldat_free (LDAT * ldat)
         next = ldat->catalog->next;
         free(ldat->catalog->ID);
         if (ldat->catalog->data)
-            SDL_FreeRW (ldat->catalog->data);
+            SDL_CloseIO (ldat->catalog->data);
         free (ldat->catalog);
         ldat->catalog = next;
     }
@@ -193,7 +198,7 @@ void ldat_free (LDAT * ldat)
 }
 
 /* Put a file into the archive */
-void ldat_put_item (LDAT * ldat,char *id, int item, SDL_RWops * data,
+void ldat_put_item (LDAT * ldat,char *id, int item, SDL_IOStream * data,
                     Uint32 len)
 {
     LDAT_Block *newitem, *catalog;
@@ -233,8 +238,8 @@ static void ldat_fixup (LDAT * ldat)
     }
 }
 
-/* Copy from one SDL_RWops to another */
-static int rw_to_rw_copy (SDL_RWops * dest, SDL_RWops * src, Uint32 len)
+/* Copy from one SDL_IOStream to another */
+static int rw_to_rw_copy (SDL_IOStream * dest, SDL_IOStream * src, Uint32 len)
 {
     Uint8 buffer[1024];
     Uint32 copied = 0, read, toread;
@@ -243,12 +248,12 @@ static int rw_to_rw_copy (SDL_RWops * dest, SDL_RWops * src, Uint32 len)
             toread = len - copied;
         else
             toread = sizeof(buffer);
-        read = SDL_RWread (src, buffer, 1, toread);
+        read = LRW_Read (src, buffer, 1, toread);
         if(read==0) {
             fprintf(stderr,"rw_to_rw_copy:%d: %s\n",read, SDL_GetError());
             return 1;
         }
-        if(SDL_RWwrite (dest, buffer, 1, read)==0) {
+        if(LRW_Write (dest, buffer, 1, read)==0) {
             fprintf(stderr,"rw_to_rw_copy:%d: %s\n",read, SDL_GetError());
             return 1;
         }
@@ -257,8 +262,8 @@ static int rw_to_rw_copy (SDL_RWops * dest, SDL_RWops * src, Uint32 len)
     return 0;
 }
 
-/* Save LDAT into an SDL_RWops */
-int ldat_save_rw (LDAT * ldat, SDL_RWops * rw)
+/* Save LDAT into an SDL_IOStream */
+int ldat_save_rw (LDAT * ldat, SDL_IOStream * rw)
 {
     LDAT_Block *block = ldat->catalog;
     char header[LDAT_MAGIC_LEN] = "LDAT00";
@@ -266,17 +271,17 @@ int ldat_save_rw (LDAT * ldat, SDL_RWops * rw)
     /* Write header */
     header[4] = LDAT_MAJOR;
     header[5] = LDAT_MINOR;
-    SDL_RWwrite (rw, &header, 1, LDAT_MAGIC_LEN);
-    SDL_RWwrite (rw, &ldat->items, 2, 1);
+    LRW_Write (rw, &header, 1, LDAT_MAGIC_LEN);
+    LRW_Write (rw, &ldat->items, 2, 1);
     /* Write catalog */
     ldat_fixup (ldat);
     while (block) {
         idlen = strlen (block->ID);
-        SDL_RWwrite (rw, &idlen, 1, 1);
-        SDL_RWwrite (rw, block->ID, 1, idlen);
-        SDL_RWwrite (rw, &block->index, 2, 1);
-        SDL_RWwrite (rw, &block->pos, 4, 1);
-        SDL_RWwrite (rw, &block->size, 4, 1);
+        LRW_Write (rw, &idlen, 1, 1);
+        LRW_Write (rw, block->ID, 1, idlen);
+        LRW_Write (rw, &block->index, 2, 1);
+        LRW_Write (rw, &block->pos, 4, 1);
+        LRW_Write (rw, &block->size, 4, 1);
         block = block->next;
     }
     /* Write data */
@@ -296,15 +301,15 @@ int ldat_save_rw (LDAT * ldat, SDL_RWops * rw)
 int ldat_save_file (LDAT * ldat,const char *filename)
 {
     int r;
-    SDL_RWops *rw;
-    rw = SDL_RWFromFile (filename, "wb");
+    SDL_IOStream *rw;
+    rw = SDL_IOFromFile (filename, "wb");
     if (rw == NULL) {
         printf ("Error! Could not open file \"%s\" for writing\n",
                 filename);
         return 1;
     }
     r = ldat_save_rw (ldat, rw);
-    SDL_RWclose (rw);
+    SDL_CloseIO (rw);
     return r;
 }
 
@@ -334,10 +339,10 @@ int ldat_get_item_count (const LDAT * ldat, const char *id)
 }
 
 /* Get a file from the archive */
-SDL_RWops *ldat_get_item (const LDAT * ldat,const char *id, int item)
+SDL_IOStream *ldat_get_item (const LDAT * ldat,const char *id, int item)
 {
     LDAT_Block *block;
-    SDL_RWops *data;
+    SDL_IOStream *data;
     block = ldat_find_item (ldat, id, item);
     if (!block) {
         fprintf (stderr,"Item with ID \"%s\" and index %d was not found\n",
@@ -347,7 +352,7 @@ SDL_RWops *ldat_get_item (const LDAT * ldat,const char *id, int item)
     if (block->data)
         return block->data;
     data = ldat->data;
-    SDL_RWseek (data, block->pos, SEEK_SET);
+    SDL_SeekIO (data, block->pos, SEEK_SET);
     return data;
 }
 

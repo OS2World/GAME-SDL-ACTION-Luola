@@ -93,7 +93,7 @@ void init_ships (LDAT *playerfile) {
                 break;
             }
         }
-        SDL_FreeSurface(tmpsurface);
+        SDL_DestroySurface(tmpsurface);
     }
     /* Create ghost ship graphics */
     for (r = 0; r < 4; r++) {
@@ -124,7 +124,7 @@ void init_ships (LDAT *playerfile) {
             exit(1);
         }
     }
-    SDL_FreeSurface(tmpsurface);
+    SDL_DestroySurface(tmpsurface);
     /* Load Remote Control graphics */
     remocon_gfx =
         load_image_array (playerfile, 0, T_ALPHA, "XMIT", &remocon_frames);
@@ -923,17 +923,17 @@ void cloaking_device (struct Ship * ship, int activate)
     src = surf->pixels;
     for (y = -surf->h / 2; y < surf->h / 2; y++)
         for (x = -surf->w / 2; x < surf->w / 2; x++) {
-            if (((*src & surf->format->Amask) >> surf->format->Ashift) > 30) {
+            if (((*src & SDL_GetPixelFormatDetails(surf->format)->Amask) >> SDL_GetPixelFormatDetails(surf->format)->Ashift) > 30) {
                 if (activate) {
                     part = make_particle (ship->physics.x + x, ship->physics.y + y, 8);
                     part->color[0] =
-                        (*src & surf->format->Rmask) >> surf->format->Rshift;
+                        (*src & SDL_GetPixelFormatDetails(surf->format)->Rmask) >> SDL_GetPixelFormatDetails(surf->format)->Rshift;
                     part->color[1] =
-                        (*src & surf->format->Gmask) >> surf->format->Gshift;
+                        (*src & SDL_GetPixelFormatDetails(surf->format)->Gmask) >> SDL_GetPixelFormatDetails(surf->format)->Gshift;
                     part->color[2] =
-                        (*src & surf->format->Bmask) >> surf->format->Bshift;
+                        (*src & SDL_GetPixelFormatDetails(surf->format)->Bmask) >> SDL_GetPixelFormatDetails(surf->format)->Bshift;
                     part->color[3] =
-                        (*src & surf->format->Amask) >> surf->format->Ashift;
+                        (*src & SDL_GetPixelFormatDetails(surf->format)->Amask) >> SDL_GetPixelFormatDetails(surf->format)->Ashift;
 #ifdef HAVE_LIBSDL_GFX
                     part->rd = 0;
                     part->gd = 0;
@@ -954,10 +954,10 @@ void cloaking_device (struct Ship * ship, int activate)
                     part = make_particle (ship->physics.x + x, ship->physics.y + y, 3);
                     part->color[0]=0; part->color[1]=0;
                     part->color[2]=0; part->color[3]=0;
-                    tr = (*src & surf->format->Rmask) >> surf->format->Rshift;
-                    tg = (*src & surf->format->Gmask) >> surf->format->Gshift;
-                    tb = (*src & surf->format->Bmask) >> surf->format->Bshift;
-                    ta = (*src & surf->format->Amask) >> surf->format->Ashift;
+                    tr = (*src & SDL_GetPixelFormatDetails(surf->format)->Rmask) >> SDL_GetPixelFormatDetails(surf->format)->Rshift;
+                    tg = (*src & SDL_GetPixelFormatDetails(surf->format)->Gmask) >> SDL_GetPixelFormatDetails(surf->format)->Gshift;
+                    tb = (*src & SDL_GetPixelFormatDetails(surf->format)->Bmask) >> SDL_GetPixelFormatDetails(surf->format)->Bshift;
+                    ta = (*src & SDL_GetPixelFormatDetails(surf->format)->Amask) >> SDL_GetPixelFormatDetails(surf->format)->Ashift;
                     calc_color_deltas (part,tr,tg,tb,ta);
                     part->vector = ship->physics.vel;
                 }

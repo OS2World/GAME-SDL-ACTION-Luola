@@ -26,7 +26,12 @@
 #include <string.h>
 #include <math.h>
 
-#include "SDL.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <SDL3/SDL.h>
+#include "sdl12_compat.h"
 
 #include "fs.h"
 #include "console.h"
@@ -63,12 +68,12 @@ Player players[4];
 /* Initialize players */
 void init_players (LDAT *misc) {
     int p;
-    plr_healthbar_col = SDL_MapRGB (screen->format, 80, 98, 186);
-    plr_healthbar_col2 = SDL_MapRGB (screen->format, 200, 200, 0);
-    plr_healthbar_col3 = SDL_MapRGB (screen->format, 200, 0, 0);
-    plr_energybar_col = SDL_MapRGB (screen->format, 186, 195, 195);
-    plr_noenergybar_col = SDL_MapRGB (screen->format, 186, 95, 95);
-    plr_blankbar_col = SDL_MapRGB (screen->format, 106, 44, 123);
+    plr_healthbar_col = SDL_MapSurfaceRGB(screen, 80, 98, 186);
+    plr_healthbar_col2 = SDL_MapSurfaceRGB(screen, 200, 200, 0);
+    plr_healthbar_col3 = SDL_MapSurfaceRGB(screen, 200, 0, 0);
+    plr_energybar_col = SDL_MapSurfaceRGB(screen, 186, 195, 195);
+    plr_noenergybar_col = SDL_MapSurfaceRGB(screen, 186, 95, 95);
+    plr_blankbar_col = SDL_MapSurfaceRGB(screen, 106, 44, 123);
     for (p = 0; p < 4; p++) {
         players[p].specialWeapon = 0;
         players[p].standardWeapon = 0;
@@ -142,7 +147,7 @@ void reinit_players (void) {
         players[p].recall_cooloff = 0;
         memset (&players[p].controller, 0, sizeof (GameController));
         if (plr_weapons[p]) {
-            SDL_FreeSurface (plr_weapons[p]);
+            SDL_DestroySurface (plr_weapons[p]);
             plr_weapons[p] = NULL;
         }
         if(game_settings.playmode == RndWeapon) {
@@ -181,7 +186,7 @@ void reinit_players (void) {
         }
         player_message[p] = 0;
         if (plr_messages[p]) {
-            SDL_FreeSurface (plr_messages[p]);
+            SDL_DestroySurface (plr_messages[p]);
             plr_messages[p] = NULL;
         }
     }
@@ -220,9 +225,9 @@ static void draw_player_statusbar (int p) {
     energy = health;
     energy.y += 3;
     
-    SDL_FillRect (screen, &outline, 0);
-    SDL_FillRect (screen, &health, plr_blankbar_col);
-    SDL_FillRect (screen, &energy, plr_blankbar_col);
+    SDL_FillSurfaceRect (screen, &outline, 0);
+    SDL_FillSurfaceRect (screen, &health, plr_blankbar_col);
+    SDL_FillSurfaceRect (screen, &energy, plr_blankbar_col);
 
     if (players[p].ship->health > 0.5)
         healthcol = plr_healthbar_col;
@@ -233,12 +238,12 @@ static void draw_player_statusbar (int p) {
 
     health.w *= players[p].ship->health;
     energy.w *= players[p].ship->energy;
-    SDL_FillRect (screen, &health, healthcol);
+    SDL_FillSurfaceRect (screen, &health, healthcol);
     if(players[p].ship->special_cooloff || players[p].ship->energy <
             special_weapon[players[p].ship->special].energy)
-        SDL_FillRect (screen, &energy, plr_noenergybar_col);
+        SDL_FillSurfaceRect (screen, &energy, plr_noenergybar_col);
     else
-        SDL_FillRect (screen, &energy, plr_energybar_col);
+        SDL_FillSurfaceRect (screen, &energy, plr_energybar_col);
 }
 
 /* Draw a bar indicating rope length */
@@ -274,7 +279,7 @@ static void draw_player_weaponselection (int plr) {
     if (players[plr].specialWeapon != players[plr].ship->special
         || plr_weapons[plr] == NULL) {
         players[plr].specialWeapon = players[plr].ship->special;
-        SDL_FreeSurface (plr_weapons[plr]);
+        SDL_DestroySurface (plr_weapons[plr]);
         plr_weapons[plr] =
             renderstring (Smallfont,
                     special_weapon[players[plr].specialWeapon].name,
@@ -529,32 +534,32 @@ void player_key_update (int plr) {
 }
 
 /* Keyboard handling */
-void player_keyhandler (SDL_KeyboardEvent * event, Uint8 type)
+void player_keyhandler (SDL_KeyboardEvent * event, Uint32 type)
 {
     int p, b;
-    SDLKey key = event->keysym.sym;
+    SDLKey key = event->key;
     for (p = 0; p < 4; p++) {   /* Check all 4 players */
         if (players[p].state==ALIVE&&game_settings.controller[p].number==0) {
             for (b = 0; b < 6; b++) { /* Each player has 6 buttons */
                 if (game_settings.controller[p].keys[b] == key) {
                     switch (b) {
                     case 0:
-                        players[p].controller.axis[0] = (type == SDL_KEYDOWN);
+                        players[p].controller.axis[0] = (type == SDL_EVENT_KEY_DOWN);
                         break;
                     case 1:
-                        players[p].controller.axis[0] = -(type == SDL_KEYDOWN);
+                        players[p].controller.axis[0] = -(type == SDL_EVENT_KEY_DOWN);
                         break;
                     case 2:
-                        players[p].controller.axis[1] = (type == SDL_KEYDOWN);
+                        players[p].controller.axis[1] = (type == SDL_EVENT_KEY_DOWN);
                         break;
                     case 3:
-                        players[p].controller.axis[1] = -(type == SDL_KEYDOWN);
+                        players[p].controller.axis[1] = -(type == SDL_EVENT_KEY_DOWN);
                         break;
                     case 4:
-                        players[p].controller.weapon1 = (type == SDL_KEYDOWN);
+                        players[p].controller.weapon1 = (type == SDL_EVENT_KEY_DOWN);
                         break;
                     case 5:
-                        players[p].controller.weapon2 = (type == SDL_KEYDOWN);
+                        players[p].controller.weapon2 = (type == SDL_EVENT_KEY_DOWN);
                         break;
                     }
                     player_key_update (p);
@@ -599,10 +604,10 @@ void player_joybuttonhandler (SDL_JoyButtonEvent * button)
         switch (button->button) {
         case 1:
         case 2:
-            players[p].controller.weapon2 = button->state == SDL_PRESSED;
+            players[p].controller.weapon2 = button->down;
             break;
         default:
-            players[p].controller.weapon1 = button->state == SDL_PRESSED;
+            players[p].controller.weapon1 = button->down;
             break;
         }
         player_key_update (p);
@@ -640,7 +645,7 @@ void set_player_message (int plr, FontSize size, SDL_Color color,
     vsprintf (buf, msg, ap);
     va_end (ap);
     if (plr_messages[plr]) {
-        SDL_FreeSurface (plr_messages[plr]);
+        SDL_DestroySurface (plr_messages[plr]);
         plr_messages[plr] = NULL;
     }
     if (strlen (buf) && dur) {

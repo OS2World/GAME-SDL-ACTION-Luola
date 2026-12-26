@@ -129,19 +129,19 @@ void fade_to_black (void) {
         if(!tmpsurface)
             fprintf(stderr,"fade_to_black(): %s\n",SDL_GetError());
         else
-            SDL_FreeSurface(tmpsurface);
-        SDL_FillRect(screen,NULL,0);
+            SDL_DestroySurface(tmpsurface);
+        SDL_FillSurfaceRect(screen,NULL,0);
         return;
     }
 
     for (r = 0; r <= FADE_STEPS; r++) {
         lasttime=SDL_GetTicks();
         while (SDL_PollEvent (&Event)) {
-            if (Event.type == SDL_KEYDOWN
-                && (Event.key.keysym.sym == SDLK_ESCAPE
-                    || Event.key.keysym.sym == SDLK_RETURN) && r < FADE_STEPS)
+            if (Event.type == SDL_EVENT_KEY_DOWN
+                && (Event.key.key == SDLK_ESCAPE
+                    || Event.key.key == SDLK_RETURN) && r < FADE_STEPS)
                 r = FADE_STEPS;
-            else if (Event.type == SDL_JOYBUTTONDOWN)
+            else if (Event.type == SDL_EVENT_JOYSTICK_BUTTON_DOWN)
                 r = FADE_STEPS;
         }
         SDL_BlitSurface (tmpsurface, NULL, screen, NULL);
@@ -155,7 +155,7 @@ void fade_to_black (void) {
             delay=GAME_SPEED-delay;
         SDL_Delay (delay);
     }
-    SDL_FreeSurface (tmpsurface);
+    SDL_DestroySurface (tmpsurface);
 }
 
 /* Fade from black to surface (Note. program is locked up while fading) */
@@ -167,11 +167,11 @@ void fade_from_black (SDL_Surface * surface) {
     for (r = 0; r <= FADE_STEPS; r++) {
         lasttime=SDL_GetTicks();
         while (SDL_PollEvent (&Event)) {
-            if (Event.type == SDL_KEYDOWN
-                && (Event.key.keysym.sym == SDLK_ESCAPE
-                    || Event.key.keysym.sym == SDLK_RETURN) && r < FADE_STEPS)
+            if (Event.type == SDL_EVENT_KEY_DOWN
+                && (Event.key.key == SDLK_ESCAPE
+                    || Event.key.key == SDLK_RETURN) && r < FADE_STEPS)
                 r = FADE_STEPS;
-            else if (Event.type == SDL_JOYBUTTONDOWN)
+            else if (Event.type == SDL_EVENT_JOYSTICK_BUTTON_DOWN)
                 r = FADE_STEPS;
         }
         memset (screen->pixels, 0, screen->pitch * screen->h);

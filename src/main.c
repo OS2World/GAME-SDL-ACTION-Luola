@@ -47,13 +47,13 @@
 
 /* Show version info */
 static void show_version (void) {
-    const SDL_version *sdld;
-    sdld = SDL_Linked_Version ();
+    int sdld = SDL_GetVersion ();
     printf ("%s version %s (Development branch)\n", PACKAGE, VERSION);
     printf ("Compiled with SDL version %d.%d.%d\n", SDL_MAJOR_VERSION,
-            SDL_MINOR_VERSION, SDL_PATCHLEVEL);
-    printf ("Dynamically linked SDL version is %d.%d.%d\n", sdld->major,
-            sdld->minor, sdld->patch);
+            SDL_MINOR_VERSION, SDL_MICRO_VERSION);
+    printf ("Dynamically linked SDL version is %d.%d.%d\n",
+            SDL_VERSIONNUM_MAJOR (sdld), SDL_VERSIONNUM_MINOR (sdld),
+            SDL_VERSIONNUM_MICRO (sdld));
 #ifndef WIN32
     printf ("Data directory is \"%s\"\n", PACKAGE_DATA_DIR);
 #endif

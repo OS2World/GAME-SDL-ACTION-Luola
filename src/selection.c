@@ -66,7 +66,7 @@ static void draw_header(SDL_Surface *surface, const char *title) {
     SDL_Rect rect;
     rect.x = 0; rect.y = 0;
     rect.w = screen->w; rect.h = HEADER_HEIGHT;
-    SDL_FillRect(surface,&rect,SDL_MapRGB(surface->format,220,220,220));
+    SDL_FillSurfaceRect(surface,&rect,SDL_MapSurfaceRGB(surface,220,220,220));
 
     putstring_direct(surface,Bigfont,10,
             HEADER_HEIGHT/2-font_height(Bigfont)/2,title, font_color_blue);
@@ -110,7 +110,7 @@ static struct dllist *get_level_thumbnails(void) {
 /* Free a level thumbnail */
 static void free_level_thumbnail(void *data) {
     struct LevelThumbnail *l = data;
-    SDL_FreeSurface(l->name);
+    SDL_DestroySurface(l->name);
     free(l);
 }
 
@@ -139,6 +139,8 @@ static int draw_level(SDL_Surface *surface, struct LevelThumbnail *level,
         else
             alpha = visibility/(double)level->thumbnail->w*SDL_ALPHA_OPAQUE;
         SDL_SetAlpha(level->thumbnail,SDL_SRCALPHA,alpha);
+        rect.w = src.w;          /* SDL3 does not write these back */
+        rect.h = src.h;
         SDL_BlitSurface(level->thumbnail,&src,surface,&rect);
     } else {
         rect.w = THUMBNAIL_HEIGHT;
@@ -178,7 +180,7 @@ static void draw_level_bar(SDL_Surface *surface, struct dllist *thumbnails,
     bar.x = 0; bar.w=screen->w;
     bar.y = screen->h/2 - BAR_HEIGHT/2; bar.h = BAR_HEIGHT;
 
-    SDL_FillRect(surface,&bar,SDL_MapRGB(surface->format,220,220,220));
+    SDL_FillSurfaceRect(surface,&bar,SDL_MapSurfaceRGB(surface,220,220,220));
 
     /* Draw the selected level */
     x = bar.x + bar.w/2 - level_width(thumbnails->data) + offset;
@@ -210,6 +212,8 @@ static struct dllist *randomize_level(struct dllist *levels) {
     struct dllist *ptr = levels;
     int count=0,n;
     while(ptr->next) count++,ptr=ptr->next;
+    if (count == 0)             /* a single level */
+        return levels;
     n = rand() % count;
 
     for(ptr=levels;n>=0;n--)
@@ -236,7 +240,7 @@ struct LevelFile *select_level(int fade) {
         draw_header(tmp,roundstr);
         draw_level_bar(tmp,levels,0);
         fade_from_black(tmp);
-        SDL_FreeSurface(tmp);
+        SDL_DestroySurface(tmp);
     } else {
         memset(screen->pixels,0,screen->pitch*screen->h);
         draw_header(screen,roundstr);
@@ -249,36 +253,36 @@ struct LevelFile *select_level(int fade) {
         enum {DO_NOTHING,MOVE_LEFT,MOVE_RIGHT,CHOOSE,CANCEL} cmd = DO_NOTHING;
         if(animate) {
             if(SDL_PollEvent(&event)==0)
-                event.type = SDL_NOEVENT;
+                event.type = 0;
         } else {
             SDL_WaitEvent(&event);
         }
         /* Handle event */
         switch(event.type) {
-            case SDL_KEYDOWN:
-                if (event.key.keysym.sym == SDLK_F11)
+            case SDL_EVENT_KEY_DOWN:
+                if (event.key.key == SDLK_F11)
                     screenshot ();
-                else if (event.key.keysym.sym == SDLK_LEFT)
+                else if (event.key.key == SDLK_LEFT)
                     cmd = MOVE_LEFT;
-                else if (event.key.keysym.sym == SDLK_RIGHT)
+                else if (event.key.key == SDLK_RIGHT)
                     cmd = MOVE_RIGHT;
-                else if (event.key.keysym.sym == SDLK_ESCAPE)
+                else if (event.key.key == SDLK_ESCAPE)
                     cmd = CANCEL;
-                else if(event.key.keysym.sym == SDLK_RETURN) {
-                    if((event.key.keysym.mod & (KMOD_LALT|KMOD_RALT)))
+                else if(event.key.key == SDLK_RETURN) {
+                    if((event.key.mod & (SDL_KMOD_LALT|SDL_KMOD_RALT)))
                         toggle_fullscreen();
                     else
                         cmd = CHOOSE;
                 }
                 break;
-            case SDL_JOYBUTTONUP:
-            case SDL_JOYBUTTONDOWN:
+            case SDL_EVENT_JOYSTICK_BUTTON_UP:
+            case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
                 joystick_button (&event.jbutton);
                 break;
-            case SDL_JOYAXISMOTION:
+            case SDL_EVENT_JOYSTICK_AXIS_MOTION:
                 joystick_motion (&event.jaxis, 0);
                 break;
-            case SDL_QUIT:
+            case SDL_EVENT_QUIT:
                 exit(0);
             default:
                 break;
@@ -402,32 +406,32 @@ int select_weapon(struct LevelFile *level) {
         SDL_WaitEvent(&event);
 
         /* Handle event */
-        if(event.type == SDL_KEYDOWN) {
-            if (event.key.keysym.sym == SDLK_F11)
+        if(event.type == SDL_EVENT_KEY_DOWN) {
+            if (event.key.key == SDLK_F11)
                 screenshot ();
-            else if(event.key.keysym.sym == SDLK_RETURN) {
-                if((event.key.keysym.mod & (KMOD_LALT|KMOD_RALT)))
+            else if(event.key.key == SDLK_RETURN) {
+                if((event.key.mod & (SDL_KMOD_LALT|SDL_KMOD_RALT)))
                     toggle_fullscreen();
                 else
                     return 1;
-            } else if(event.key.keysym.sym == SDLK_ESCAPE)
+            } else if(event.key.key == SDLK_ESCAPE)
                 break;
             else for(i=0;i<4;i++) {
                 int update = 0;
                 if(players[i].state == INACTIVE) continue;
-                if(event.key.keysym.sym ==
+                if(event.key.key ==
                         game_settings.controller[i].keys[2]) {
                     players[i].specialWeapon--;
                     update=1;
-                } else if (event.key.keysym.sym ==
+                } else if (event.key.key ==
                         game_settings.controller[i].keys[3]) {
                     players[i].specialWeapon++;
                     update=1;
-                } else if (event.key.keysym.sym ==
+                } else if (event.key.key ==
                            game_settings.controller[i].keys[1]) {
                     players[i].standardWeapon--;
                     update=1;
-                } else if (event.key.keysym.sym ==
+                } else if (event.key.key ==
                            game_settings.controller[i].keys[0]) {
                     players[i].standardWeapon++;
                     update=1;
@@ -449,11 +453,11 @@ int select_weapon(struct LevelFile *level) {
                     SDL_UpdateRect(screen,rect.x,rect.y,rect.w,rect.h);
                 }
             }
-        } else if(event.type == SDL_JOYBUTTONDOWN)
+        } else if(event.type == SDL_EVENT_JOYSTICK_BUTTON_DOWN)
             joystick_button(&event.jbutton);
-        else if(event.type == SDL_JOYAXISMOTION)
+        else if(event.type == SDL_EVENT_JOYSTICK_AXIS_MOTION)
             joystick_motion(&event.jaxis,1);
-        else if(event.type == SDL_QUIT)
+        else if(event.type == SDL_EVENT_QUIT)
             exit(0);
     }
     return 0;

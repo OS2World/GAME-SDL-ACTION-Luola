@@ -306,7 +306,7 @@ struct LevelSettings *load_level_config (const char *filename) {
 }
 
 /* Load the configuration file from RWops */
-struct LevelSettings *load_level_config_rw (SDL_RWops * rw, size_t len,
+struct LevelSettings *load_level_config_rw (SDL_IOStream * rw, size_t len,
         const char *filename)
 {
     struct LevelSettings *settings;

@@ -21,7 +21,12 @@
  * Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
  */
 
-#include "SDL.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <SDL3/SDL.h>
+#include "sdl12_compat.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -72,7 +77,7 @@ static void intro_message (char *msg)
     intr_message.show = 1;
     /* Make the messagebox */
     if (intr_message.text)
-        SDL_FreeSurface (intr_message.text);
+        SDL_DestroySurface (intr_message.text);
     intr_message.text = renderstring (Bigfont, msg, font_color_white);
     intr_message.x = screen->w / 2 - intr_message.text->w / 2 - 25;
     intr_message.y = screen->h / 2 - intr_message.text->h / 2 - 10;
@@ -120,7 +125,7 @@ static const char *player_key_label(struct MenuItem *item) {
         if(*(int *) item->value.value==0)
             strcpy(str,"Controller: Keyboard");
         else {
-            const char *name = SDL_JoystickName(*(int *) item->value.value-1);
+            const char *name = SDL_GetJoystickNameForID (luola_joyid (*(int *) item->value.value-1));
             if(name==NULL)
                 name = "(Joypad not connected)";
             sprintf(str,"Controller: %s",name);
@@ -159,7 +164,7 @@ static struct Menu *make_controller_menu(struct Menu *parent,int plr,
     add_caption(m,caption);
 
     val.value = &game_settings.controller[plr].number;
-    val.max = SDL_NumJoysticks();
+    val.max = luola_numjoysticks ();
     val.min = 0;
     add_menu_item(m,MNU_ITEM_VALUE,1,label,val);
     for(r=2;r<8;r++)
@@ -689,34 +694,34 @@ static int intro_event_loop (void) {
         }
         if (isevent)
             switch (Event.type) {
-            case SDL_KEYDOWN:
+            case SDL_EVENT_KEY_DOWN:
                 command = -1;
                 if (intr_message.show) {
                     intr_message.show = 0;
                     if (intr_message.setkey) {
-                        *intr_message.setkey = Event.key.keysym.sym;
+                        *intr_message.setkey = Event.key.key;
                         intr_message.setkey = NULL;
                         return 0;
                     }
                     needupdate = 1;
                 } else {
-                    if (Event.key.keysym.sym == SDLK_F11)
+                    if (Event.key.key == SDLK_F11)
                         screenshot ();
-                    else if (Event.key.keysym.sym == SDLK_UP)
+                    else if (Event.key.key == SDLK_UP)
                         command = MNU_UP;
-                    else if (Event.key.keysym.sym == SDLK_DOWN)
+                    else if (Event.key.key == SDLK_DOWN)
                         command = MNU_DOWN;
-                    else if (Event.key.keysym.sym == SDLK_LEFT)
+                    else if (Event.key.key == SDLK_LEFT)
                         command = MNU_LEFT;
-                    else if (Event.key.keysym.sym == SDLK_RIGHT)
+                    else if (Event.key.key == SDLK_RIGHT)
                         command = MNU_RIGHT;
-                    else if (Event.key.keysym.sym == SDLK_RETURN) {
-                        if((Event.key.keysym.mod & (KMOD_LALT|KMOD_RALT)))
+                    else if (Event.key.key == SDLK_RETURN) {
+                        if((Event.key.mod & (SDL_KMOD_LALT|SDL_KMOD_RALT)))
                             toggle_fullscreen();
                         else
                             command = MNU_ENTER;
                     }
-                    else if (Event.key.keysym.sym == SDLK_ESCAPE)
+                    else if (Event.key.key == SDLK_ESCAPE)
                         command = MNU_BACK;
                 }
                 if (command >= 0) {
@@ -731,14 +736,14 @@ static int intro_event_loop (void) {
                     needupdate = 1;
                 }
                 break;
-            case SDL_JOYBUTTONUP:
-            case SDL_JOYBUTTONDOWN:
+            case SDL_EVENT_JOYSTICK_BUTTON_UP:
+            case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
                 joystick_button (&Event.jbutton);
                 break;
-            case SDL_JOYAXISMOTION:
+            case SDL_EVENT_JOYSTICK_AXIS_MOTION:
                 joystick_motion (&Event.jaxis, 0);
                 break;
-            case SDL_QUIT:
+            case SDL_EVENT_QUIT:
                 exit(0);
             default:
                 break;
@@ -765,7 +770,7 @@ static int intro_event_loop (void) {
 /* Redraw the intro screen */
 void draw_intro_screen (void)
 {
-    SDL_FillRect (screen, NULL, 0);
+    SDL_FillSurfaceRect (screen, NULL, 0);
     draw_starfield ();
     draw_menu (screen, intro_menu);
     if (intr_message.show)

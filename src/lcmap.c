@@ -43,7 +43,7 @@ Uint8 *surface_to_lcmap (Uint32 * len, SDL_Surface * surface)
     int r, p;
     uLongf zlen;
 
-    if (surface->format->BitsPerPixel != 8) {
+    if ((SDL_BYTESPERPIXEL(surface->format) * 8) != 8) {
         printf ("Error! Surface has incorrect depth\n");
         return NULL;
     }
@@ -141,9 +141,9 @@ Uint8 *surface_to_lcmap (Uint32 * len, SDL_Surface * surface)
     file[9] = PALETTE_ENTRIES;
     r = 10;
     for (p = 0; p < PALETTE_ENTRIES; p++) {
-        file[r] = surface->format->palette->colors[p].r;
-        file[r + 1] = surface->format->palette->colors[p].g;
-        file[r + 2] = surface->format->palette->colors[p].b;
+        file[r] = SDL_GetSurfacePalette(surface)->colors[p].r;
+        file[r + 1] = SDL_GetSurfacePalette(surface)->colors[p].g;
+        file[r + 2] = SDL_GetSurfacePalette(surface)->colors[p].b;
         r += 3;
     }
     file[r] = dlen;
@@ -169,7 +169,7 @@ Uint8 *surface_to_lcmap (Uint32 * len, SDL_Surface * surface)
     return file;
 }
 
-SDL_Surface *lcmap_to_surface_rw (SDL_RWops * rw)
+SDL_Surface *lcmap_to_surface_rw (SDL_IOStream * rw)
 {
     SDL_Surface *surface;
     SDL_Color *colors;
@@ -180,7 +180,7 @@ SDL_Surface *lcmap_to_surface_rw (SDL_RWops * rw)
     Uint8 *zdata, *data, *pixels, value, flags, palent, *dataptr;
     Uint8 tmpbuf[8];
     /* Read the headers */
-    if (!SDL_RWread (rw, tmpbuf, 1, 5)) {
+    if (!LRW_Read (rw, tmpbuf, 1, 5)) {
         printf
             ("Error occured while attempting to read the magic number of an LCMAP file\n");
         return NULL;
@@ -189,7 +189,7 @@ SDL_Surface *lcmap_to_surface_rw (SDL_RWops * rw)
         printf ("Error! This file doesn't seem to be an LCMAP\n");
         return NULL;
     }
-    if (!SDL_RWread (rw, tmpbuf, 1, 5)) {
+    if (!LRW_Read (rw, tmpbuf, 1, 5)) {
         printf
             ("Error occured while attempting to read the LCMAP size info.\n");
         return NULL;
@@ -199,7 +199,7 @@ SDL_Surface *lcmap_to_surface_rw (SDL_RWops * rw)
     palent = tmpbuf[4];
     colors = malloc (sizeof (SDL_Color) * palent);
     for (r = 0; r < palent; r++) {
-        if (!SDL_RWread (rw, tmpbuf, 1, 3)) {
+        if (!LRW_Read (rw, tmpbuf, 1, 3)) {
             printf ("Error occured while reading LCMAP palette entry %d\n",
                     r);
             return NULL;
@@ -208,7 +208,7 @@ SDL_Surface *lcmap_to_surface_rw (SDL_RWops * rw)
         colors[r].g = tmpbuf[1];
         colors[r].b = tmpbuf[2];
     }
-    if (!SDL_RWread (rw, tmpbuf, 1, 8)) {
+    if (!LRW_Read (rw, tmpbuf, 1, 8)) {
         printf
             ("Error occured while attempting to read LCMAP data lengths.\n");
         return NULL;
@@ -228,7 +228,7 @@ SDL_Surface *lcmap_to_surface_rw (SDL_RWops * rw)
     data = malloc (unpackedlen);
     dataptr = data;
     zdata = malloc (sizeof (Uint8) * zlen);
-    if (!SDL_RWread (rw, zdata, 1, zlen)) {
+    if (!LRW_Read (rw, zdata, 1, zlen)) {
         printf ("Error! Could not read image data\n%s\n", SDL_GetError ());
         return NULL;
     }
@@ -307,10 +307,10 @@ SDL_Surface *lcmap_to_surface_rw (SDL_RWops * rw)
 
 SDL_Surface *lcmap_to_surface (Uint8 * lcmap, int len)
 {
-    SDL_RWops *rw;
+    SDL_IOStream *rw;
     SDL_Surface *surface;
-    rw = SDL_RWFromMem (lcmap, len);
+    rw = SDL_IOFromMem (lcmap, len);
     surface = lcmap_to_surface_rw (rw);
-    SDL_FreeRW (rw);
+    SDL_CloseIO (rw);
     return surface;
 }

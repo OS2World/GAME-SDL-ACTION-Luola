@@ -67,14 +67,14 @@ void init_pilots (LDAT *playerfile) {
             rect.x = rect.w * p;
             pixelcopy ((Uint32 *) tmp->pixels + rect.x,
                        (Uint32 *) pilot_sprite[p][r]->pixels, rect.w, rect.h,
-                       tmp->pitch / tmp->format->BytesPerPixel,
+                       tmp->pitch / SDL_BYTESPERPIXEL(tmp->format),
                        pilot_sprite[p][r]->pitch /
-                       tmp->format->BytesPerPixel);
-            SDL_SetColorKey (pilot_sprite[p][r],
+                       SDL_BYTESPERPIXEL(tmp->format));
+            SDL_SetSurfaceColorKey (pilot_sprite[p][r],
                              SDL_SRCCOLORKEY | SDL_RLEACCEL,
-                             tmp->format->colorkey);
+                             luola_colorkey (tmp));
         }
-        SDL_FreeSurface (tmp);
+        SDL_DestroySurface (tmp);
     }
 }
 

@@ -24,7 +24,12 @@
 #ifndef LCONF_H
 #define LCONF_H
 
-#include "SDL.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <SDL3/SDL.h>
+#include "sdl12_compat.h"
 #include "list.h"
 
 /* Main block */
@@ -87,9 +92,9 @@ struct LevelSettings {
 /* Load level configuration from a file */
 struct LevelSettings *load_level_config (const char *filename);
 
-/* Load level configuration from an SDL_RWops */
+/* Load level configuration from an SDL_IOStream */
 /* The filename is used just for error messages */
-struct LevelSettings *load_level_config_rw (SDL_RWops * rw, size_t len, const char *filename);
+struct LevelSettings *load_level_config_rw (SDL_IOStream * rw, size_t len, const char *filename);
 
 /* Object type string */
 extern const char *obj2str(ObjectType obj);

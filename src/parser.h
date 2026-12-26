@@ -45,9 +45,9 @@ struct Translate {
 /* Read a configuration file. Returns a list of ConfigBlocks */
 extern struct dllist *read_config_file(const char *filename,int quiet);
 
-/* Read a configuration file from an SDL_RWops. len is the length of the */
+/* Read a configuration file from an SDL_IOStream. len is the length of the */
 /* configuration file. If 0, RWops is read until EOF. */
-extern struct dllist *read_config_rw(SDL_RWops *rw,size_t len,int quiet);
+extern struct dllist *read_config_rw(SDL_IOStream *rw,size_t len,int quiet);
 
 /* Extract data from a ConfigBlock */
 extern void translate_config(struct dllist *values,const struct Translate tr[],int quiet);

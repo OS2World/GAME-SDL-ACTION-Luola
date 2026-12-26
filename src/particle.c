@@ -24,7 +24,8 @@
 #include <stdlib.h>
 #include <math.h>
 #include <string.h>
-#include "SDL.h"
+#include <SDL3/SDL.h>
+#include "sdl12_compat.h"
 
 #include "console.h"
 #include "level.h"

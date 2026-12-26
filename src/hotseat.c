@@ -244,24 +244,24 @@ static int hotseat_startup_eventloop (void)
         }
         if (isevent)
             switch (Event.type) {
-            case SDL_KEYDOWN:
+            case SDL_EVENT_KEY_DOWN:
                 command = -1;
-                if (Event.key.keysym.sym == SDLK_F11)
+                if (Event.key.key == SDLK_F11)
                     screenshot ();
-                else if (Event.key.keysym.sym == SDLK_UP)
+                else if (Event.key.key == SDLK_UP)
                     command = MNU_UP;
-                else if (Event.key.keysym.sym == SDLK_DOWN)
+                else if (Event.key.key == SDLK_DOWN)
                     command = MNU_DOWN;
-                else if (Event.key.keysym.sym == SDLK_LEFT)
+                else if (Event.key.key == SDLK_LEFT)
                     command = MNU_LEFT;
-                else if (Event.key.keysym.sym == SDLK_RIGHT)
+                else if (Event.key.key == SDLK_RIGHT)
                     command = MNU_RIGHT;
-                else if (Event.key.keysym.sym == SDLK_RETURN) {
-                    if((Event.key.keysym.mod & (KMOD_LALT|KMOD_RALT)))
+                else if (Event.key.key == SDLK_RETURN) {
+                    if((Event.key.mod & (SDL_KMOD_LALT|SDL_KMOD_RALT)))
                         toggle_fullscreen();
                     else
                         command = MNU_ENTER;
-                } else if (Event.key.keysym.sym == SDLK_ESCAPE)
+                } else if (Event.key.key == SDLK_ESCAPE)
                     command = MNU_BACK;
                 if (command >= 0) {
                     if (command != MNU_ENTER && command != MNU_BACK)
@@ -275,14 +275,14 @@ static int hotseat_startup_eventloop (void)
                     needupdate = 1;
                 }
                 break;
-            case SDL_JOYBUTTONUP:
-            case SDL_JOYBUTTONDOWN:
+            case SDL_EVENT_JOYSTICK_BUTTON_UP:
+            case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
                 joystick_button (&Event.jbutton);
                 break;
-            case SDL_JOYAXISMOTION:
+            case SDL_EVENT_JOYSTICK_AXIS_MOTION:
                 joystick_motion (&Event.jaxis, 0);
                 break;
-            case SDL_QUIT:
+            case SDL_EVENT_QUIT:
                 exit(0);
             default:
                 break;

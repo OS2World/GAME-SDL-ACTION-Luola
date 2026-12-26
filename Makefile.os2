@@ -1,0 +1,31 @@
+# Makefile.os2 -- Luola for ArcaOS/OS2 with SDL3
+SHELL    = sh
+CC       = gcc
+SDL3DIR ?= ../../LIBs/LIB-SDL3
+INCS     = -Isrc -I$(SDL3DIR)/sdl3/include -I$(SDL3DIR)/addons/image/include \
+	-I$(SDL3DIR)/addons/mixer/include -I$(SDL3DIR)/addons/ttf/include
+DEFS     = -DHAVE_CONFIG_H -DPACKAGE_DATA_DIR=\"data\"
+CFLAGS   = -O2 -Wall -mstackrealign $(INCS) $(DEFS) -include luola_sdl3.h
+LDFLAGS  = -Zomf -Zhigh-mem -Zmap
+LIBS     = $(SDL3DIR)/addons/out/sdl3ttf.a $(SDL3DIR)/addons/out/sdl3img.a \
+	$(SDL3DIR)/addons/out/sdl3mix.a $(SDL3DIR)/package/out/sdl3.a -lz -lm
+
+OBJS = $(patsubst %.c,%.obj,$(wildcard src/*.c))
+
+all: luola.exe dlls
+
+dlls:
+	cp $(SDL3DIR)/sdl3.dll $(SDL3DIR)/addons/sdl3img.dll $(SDL3DIR)/addons/sdl3mix.dll $(SDL3DIR)/addons/sdl3ttf.dll .
+
+luola.exe: $(OBJS) luola.def
+	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(LIBS) luola.def
+
+# the compat files must not see the renaming header
+src/sdl12_compat.obj src/sdl3_mixer_compat.obj: %.obj: %.c
+	$(CC) -O2 -Wall -mstackrealign $(INCS) -c -o $@ $<
+
+%.obj: %.c
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+clean:
+	rm -f $(OBJS) luola.exe luola.map

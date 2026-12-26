@@ -24,7 +24,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "SDL_endian.h"
+#include <SDL3/SDL_endian.h>
 
 #include "fs.h"
 #include "console.h"
@@ -59,7 +59,7 @@ static SDL_Joystick *pad_0; /* The first joypad is always opened,
 void con_cleanup (void)
 {
     if (pad_0)
-        SDL_JoystickClose (pad_0);
+        SDL_CloseJoystick (pad_0);
     SDL_Quit ();
 }
 
@@ -73,7 +73,7 @@ void init_sdl ()
     if (luola_options.sounds)
         initflags = initflags | SDL_INIT_AUDIO;
 #endif
-    if (SDL_Init (initflags)) {
+    if (!SDL_Init (initflags)) {
         fprintf (stderr,"Unable to initialize SDL: %s\n", SDL_GetError ());
         exit (1);
     }
@@ -81,11 +81,11 @@ void init_sdl ()
     /* Try opening the first joystick */
     pad_0 = NULL;
     if (luola_options.joystick) {
-        int jscount = SDL_NumJoysticks ();
+        int jscount = luola_numjoysticks ();
         if (jscount == 0) {
             fprintf (stderr,"No joysticks available\n");
         } else {
-            pad_0 = SDL_JoystickOpen (0);
+            pad_0 = SDL_OpenJoystick (luola_joyid (0));
             if (pad_0 == NULL)
                 fprintf (stderr,"Unable to open the first joypad: %s\n",
                         SDL_GetError ());
@@ -100,7 +100,7 @@ void open_joypads() {
     for(r=0;r<4;r++) {
         if(game_settings.controller[r].number>1) {
             game_settings.controller[r].device =
-                SDL_JoystickOpen(game_settings.controller[r].number-1);
+                SDL_OpenJoystick (luola_joyid (game_settings.controller[r].number-1));
             if(pad_0 == NULL) {
                 fprintf(stderr,"Couldn't open joypad %d",
                         game_settings.controller[r].number-1);
@@ -114,7 +114,7 @@ void close_joypads() {
     int r;
     for(r=0;r<4;r++) {
         if(game_settings.controller[r].device) {
-            SDL_JoystickClose (game_settings.controller[r].device);
+            SDL_CloseJoystick (game_settings.controller[r].device);
             game_settings.controller[r].device = NULL;
         }
     }
@@ -148,7 +148,7 @@ void init_video () {
         exit (1);
     }
     if (luola_options.hidemouse)
-        SDL_ShowCursor (SDL_DISABLE);
+        SDL_HideCursor();
     /* Set window caption */
     SDL_WM_SetCaption (PACKAGE_STRING, PACKAGE);
     /* Initialize colours */
@@ -182,7 +182,7 @@ Uint32 map_rgba(Uint8 r,Uint8 g,Uint8 b,Uint8 a)
         r = r/255.0 * a;
         g = g/255.0 * a;
         b = b/255.0 * a;
-        return SDL_MapRGB (screen->format, r, g, b);
+        return SDL_MapSurfaceRGB(screen, r, g, b);
 #endif
 }
 
@@ -211,16 +211,16 @@ void draw_box (int x, int y, int w, int h, int width, Uint32 color) {
     rect.y = y;
     rect.w = w;
     rect.h = width;
-    SDL_FillRect (screen, &rect, color);
+    SDL_FillSurfaceRect (screen, &rect, color);
     rect.y += h - width;
-    SDL_FillRect (screen, &rect, color);
+    SDL_FillSurfaceRect (screen, &rect, color);
     rect.x = x;
     rect.y = y;
     rect.w = width;
     rect.h = h;
-    SDL_FillRect (screen, &rect, color);
+    SDL_FillSurfaceRect (screen, &rect, color);
     rect.x += w - width;
-    SDL_FillRect (screen, &rect, color);
+    SDL_FillSurfaceRect (screen, &rect, color);
 #endif
 }
 
@@ -230,7 +230,7 @@ void fill_box (SDL_Surface *surface,int x, int y, int w, int h, Uint32 color) {
     boxColor(surface, x, y, x+w, y+h, color);
 #else
     SDL_Rect rect = {x,y,w,h};
-    SDL_FillRect(surface, &rect, color);
+    SDL_FillSurfaceRect(surface, &rect, color);
 #endif
 }
 
@@ -263,15 +263,15 @@ SDL_Surface *make_surface(SDL_Surface * likethis,int w,int h) {
     }
     SDL_Surface *surface = SDL_CreateRGBSurface (likethis->flags,
                                   w, h,
-                                  likethis->format->BitsPerPixel,
-                                  likethis->format->Rmask,
-                                  likethis->format->Gmask,
-                                  likethis->format->Bmask,
-                                  likethis->format->Amask);
-    if (likethis->format->BytesPerPixel == 1) /* Copy the palette */
-        SDL_SetPalette (surface, SDL_LOGPAL,
-                        likethis->format->palette->colors, 0,
-                        likethis->format->palette->ncolors);
+                                  (SDL_BYTESPERPIXEL(likethis->format) * 8),
+                                  SDL_GetPixelFormatDetails(likethis->format)->Rmask,
+                                  SDL_GetPixelFormatDetails(likethis->format)->Gmask,
+                                  SDL_GetPixelFormatDetails(likethis->format)->Bmask,
+                                  SDL_GetPixelFormatDetails(likethis->format)->Amask);
+    if (SDL_BYTESPERPIXEL(likethis->format) == 1) /* Copy the palette */
+        luola_setpalette (surface,
+                        SDL_GetSurfacePalette(likethis)->colors, 0,
+                        SDL_GetSurfacePalette(likethis)->ncolors);
 
     return surface;
 }
@@ -359,9 +359,9 @@ int clip_line (int *x1, int *y1, int *x2, int *y2, int left, int top,
 void recolor (SDL_Surface * surface, float red, float green, float blue,
               float alpha) {
     Uint8 *pos, *end;
-    if (surface->format->BytesPerPixel != 4) {
+    if (SDL_BYTESPERPIXEL(surface->format) != 4) {
         fprintf(stderr,"Unsupported color depth (%d bytes per pixel), currently only 4 bps is supported. (fix this at recolor(), console.c)\n",
-             screen->format->BytesPerPixel);
+             SDL_BYTESPERPIXEL(screen->format));
         exit (1);
     }
 
@@ -388,7 +388,7 @@ SDL_Surface *zoom_surface(SDL_Surface *original, float aspect, float zoom) {
     Uint8 *targ, bpp;
     int x, y;
 
-    bpp = original->format->BytesPerPixel;
+    bpp = SDL_BYTESPERPIXEL(original->format);
     if(bpp!=1 && bpp!=4) {
         fprintf(stderr,"zoom_surface(): surface has %d bytes per pixel, only 1 and 4 are supported!\n",bpp);
         return NULL;
@@ -431,18 +431,18 @@ void wait_for_enter(void) {
     SDL_Event e;
     while(1) {
         SDL_WaitEvent(&e);
-        if(e.type==SDL_KEYDOWN) {
-            if(e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_KP_ENTER) {
-                if((e.key.keysym.mod & (KMOD_LALT|KMOD_RALT)))
+        if(e.type==SDL_EVENT_KEY_DOWN) {
+            if(e.key.key == SDLK_RETURN || e.key.key == SDLK_KP_ENTER) {
+                if((e.key.mod & (SDL_KMOD_LALT|SDL_KMOD_RALT)))
                     toggle_fullscreen();
                 else
                     break;
-            } else if(e.key.keysym.sym == SDLK_F11) {
+            } else if(e.key.key == SDLK_F11) {
                 screenshot();
             }
-        } else if(e.type==SDL_JOYBUTTONDOWN)
+        } else if(e.type==SDL_EVENT_JOYSTICK_BUTTON_DOWN)
             break;
-        else if(e.type==SDL_QUIT)
+        else if(e.type==SDL_EVENT_QUIT)
             exit(0);
     }
 }
@@ -464,7 +464,7 @@ void toggle_fullscreen(void) {
     memcpy(pixels,screen->pixels,screen->h*screen->pitch);
 
     /* Create a new screen */
-    SDL_FreeSurface(screen);
+    SDL_DestroySurface(screen);
     screen =
         SDL_SetVideoMode (w, h, SCREEN_DEPTH,
                           (fullscreen?SDL_FULLSCREEN:0)|SDL_SWSURFACE);
@@ -495,8 +495,8 @@ void error_screen(const char *title, const char *exitmsg, const char *message[])
     r2.h = r1.h - 4;
     txty= r2.y + 10;
 
-    SDL_FillRect (screen, &r1, SDL_MapRGB (screen->format, 255, 0, 0));
-    SDL_FillRect (screen, &r2, SDL_MapRGB (screen->format, 0, 0, 0));
+    SDL_FillSurfaceRect (screen, &r1, SDL_MapSurfaceRGB(screen, 255, 0, 0));
+    SDL_FillSurfaceRect (screen, &r2, SDL_MapSurfaceRGB(screen, 0, 0, 0));
     centered_string (screen, Bigfont, txty, title, font_color_red);
     txty += 40;
 
@@ -517,12 +517,12 @@ void error_screen(const char *title, const char *exitmsg, const char *message[])
 /* Translate joystick button press to keypress */
 void joystick_button (SDL_JoyButtonEvent * btn) {
     SDL_Event event;
-    event.key.state = btn->state;
-    event.key.keysym.mod = 0;
+    event.key.down = btn->down;
+    event.key.mod = 0;
     event.key.type =
-        (btn->type == SDL_JOYBUTTONDOWN) ? SDL_KEYDOWN : SDL_KEYUP;
+        (btn->type == SDL_EVENT_JOYSTICK_BUTTON_DOWN) ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
     if (btn->button == 0 || btn->button == 3)
-        event.key.keysym.sym = SDLK_RETURN;
+        event.key.key = SDLK_RETURN;
     else
         return;
     SDL_PushEvent (&event);
@@ -535,11 +535,11 @@ void joystick_motion (SDL_JoyAxisEvent * axis, int plrmode) {
     if (axis->axis > 1)
         return;                 /* Only the first two axises are handled */
     if (abs (axis->value) > 16384) {
-        event.key.state = SDL_PRESSED;
-        event.key.type = SDL_KEYDOWN;
+        event.key.down = true;
+        event.key.type = SDL_EVENT_KEY_DOWN;
     } else {
-        event.key.state = SDL_RELEASED;
-        event.key.state = SDL_KEYUP;
+        event.key.down = false;
+        event.key.type = SDL_EVENT_KEY_UP;
     }
     for (p = 0; p < 4; p++)
         if (game_settings.controller[p].number - 1 == axis->which) {
@@ -554,26 +554,26 @@ void joystick_motion (SDL_JoyAxisEvent * axis, int plrmode) {
         p++;
     if (p == 0) {
         if (plrmode && plr > -1)
-            event.key.keysym.sym = game_settings.controller[plr].keys[0];
+            event.key.key = game_settings.controller[plr].keys[0];
         else
-            event.key.keysym.sym = SDLK_UP;
+            event.key.key = SDLK_UP;
     } else if (p == 1) {
         if (plrmode && plr > -1)
-            event.key.keysym.sym = game_settings.controller[plr].keys[1];
+            event.key.key = game_settings.controller[plr].keys[1];
         else
-            event.key.keysym.sym = SDLK_DOWN;
+            event.key.key = SDLK_DOWN;
     } else if (p == 2) {
         if (plrmode && plr > -1)
-            event.key.keysym.sym = game_settings.controller[plr].keys[2];
+            event.key.key = game_settings.controller[plr].keys[2];
         else
-            event.key.keysym.sym = SDLK_LEFT;
+            event.key.key = SDLK_LEFT;
     } else {
         if (plrmode && plr > -1)
-            event.key.keysym.sym = game_settings.controller[plr].keys[3];
+            event.key.key = game_settings.controller[plr].keys[3];
         else
-            event.key.keysym.sym = SDLK_RIGHT;
+            event.key.key = SDLK_RIGHT;
     }
-    event.key.keysym.mod = 0;
+    event.key.mod = 0;
     SDL_PushEvent (&event);
 }
 
@@ -590,7 +590,7 @@ inline void putpixel (SDL_Surface * surface, int x, int y, Uint32 color) {
     Uint8 *bits, bpp;
     if (x < 0 || y < 0 || x >= surface->w || y >= surface->h)
         return;
-    bpp = surface->format->BytesPerPixel;
+    bpp = SDL_BYTESPERPIXEL(surface->format);
     bits = ((Uint8 *) surface->pixels) + y * surface->pitch + x * bpp;
 #if 0
     switch(bpp) {
@@ -602,12 +602,12 @@ inline void putpixel (SDL_Surface * surface, int x, int y, Uint32 color) {
             break;
         case 3: {
             Uint8 r, g, b;
-            r = (color>>surface->format->Rshift)&0xFF;
-            g = (color>>surface->format->Gshift)&0xFF;
-            b = (color>>surface->format->Bshift)&0xFF;
-            *((bits)+surface->format->Rshift/8) = r;
-            *((bits)+surface->format->Gshift/8) = g;
-            *((bits)+surface->format->Bshift/8) = b;
+            r = (color>>SDL_GetPixelFormatDetails(surface->format)->Rshift)&0xFF;
+            g = (color>>SDL_GetPixelFormatDetails(surface->format)->Gshift)&0xFF;
+            b = (color>>SDL_GetPixelFormatDetails(surface->format)->Bshift)&0xFF;
+            *((bits)+SDL_GetPixelFormatDetails(surface->format)->Rshift/8) = r;
+            *((bits)+SDL_GetPixelFormatDetails(surface->format)->Gshift/8) = g;
+            *((bits)+SDL_GetPixelFormatDetails(surface->format)->Bshift/8) = b;
             }
             break;
         case 4:
@@ -626,38 +626,38 @@ Uint32 getpixel (SDL_Surface * surface, int x, int y)
 {
     Uint32 color = 0, temp;
     SDL_Color scolor;
-    switch (surface->format->BytesPerPixel) {
+    switch (SDL_BYTESPERPIXEL(surface->format)) {
     case 1:
         color = *((Uint8 *) surface->pixels + y * surface->pitch + x);
-        scolor = surface->format->palette->colors[color];
+        scolor = SDL_GetSurfacePalette(surface)->colors[color];
         color = (scolor.r << 24) | (scolor.g << 16) | (scolor.b << 8);
         break;
     case 2:
         temp = *((Uint16 *) surface->pixels + y * surface->pitch / 2 + x * 2);
-        color = temp & surface->format->Rmask;
-        color = temp >> surface->format->Rshift;
-        color = temp << surface->format->Rloss;
+        color = temp & SDL_GetPixelFormatDetails(surface->format)->Rmask;
+        color = temp >> SDL_GetPixelFormatDetails(surface->format)->Rshift;
+        color = temp << (8 - SDL_GetPixelFormatDetails(surface->format)->Rbits);
         scolor.r = color;
-        color = temp & surface->format->Gmask;
-        color = temp >> surface->format->Gshift;
-        color = temp << surface->format->Gloss;
+        color = temp & SDL_GetPixelFormatDetails(surface->format)->Gmask;
+        color = temp >> SDL_GetPixelFormatDetails(surface->format)->Gshift;
+        color = temp << (8 - SDL_GetPixelFormatDetails(surface->format)->Gbits);
         scolor.g = color;
-        color = temp & surface->format->Bmask;
-        color = temp >> surface->format->Bshift;
-        color = temp << surface->format->Bloss;
+        color = temp & SDL_GetPixelFormatDetails(surface->format)->Bmask;
+        color = temp >> SDL_GetPixelFormatDetails(surface->format)->Bshift;
+        color = temp << (8 - SDL_GetPixelFormatDetails(surface->format)->Bbits);
         scolor.b = color;
         color = scolor.r << 24 | scolor.g << 16 | scolor.b << 8;
         break;
     case 3:                    /* Format/endian independent */
         scolor.r =
             *(((Uint8 *) surface->pixels + y * surface->pitch + x * 3) +
-              surface->format->Rshift / 8);
+              SDL_GetPixelFormatDetails(surface->format)->Rshift / 8);
         scolor.g =
             *(((Uint8 *) surface->pixels + y * surface->pitch + x * 3) +
-              surface->format->Gshift / 8);
+              SDL_GetPixelFormatDetails(surface->format)->Gshift / 8);
         scolor.b =
             *(((Uint8 *) surface->pixels + y * surface->pitch + x * 3) +
-              surface->format->Bshift / 8);
+              SDL_GetPixelFormatDetails(surface->format)->Bshift / 8);
         color = scolor.r << 24 | scolor.g << 16 | scolor.b << 8;
         break;
     case 4:
@@ -709,7 +709,7 @@ void draw_line (SDL_Surface * screen, int x1, int y1, int x2, int y2,
 #if SCREEN_DEPTH != 32
 #error update draw_line() with bitdepths other than 32!
 #endif
-    bpp = screen->format->BytesPerPixel;
+    bpp = SDL_BYTESPERPIXEL(screen->format);
     if (ax > ay) {
         int d = ay - (ax >> 1);
         while (x != x2) {
@@ -724,12 +724,12 @@ void draw_line (SDL_Surface * screen, int x1, int y1, int x2, int y2,
                     *((Uint16 *) (bits)) = (Uint16) pixel;
                     break;
                 case 3:{           /* Format/endian independent */
-                    r = (pixel >> screen->format->Rshift) & 0xFF;
-                    g = (pixel >> screen->format->Gshift) & 0xFF;
-                    b = (pixel >> screen->format->Bshift) & 0xFF;
-                    *((bits) + screen->format->Rshift / 8) = r;
-                    *((bits) + screen->format->Gshift / 8) = g;
-                    *((bits) + screen->format->Bshift / 8) = b;
+                    r = (pixel >> SDL_GetPixelFormatDetails(screen->format)->Rshift) & 0xFF;
+                    g = (pixel >> SDL_GetPixelFormatDetails(screen->format)->Gshift) & 0xFF;
+                    b = (pixel >> SDL_GetPixelFormatDetails(screen->format)->Bshift) & 0xFF;
+                    *((bits) + SDL_GetPixelFormatDetails(screen->format)->Rshift / 8) = r;
+                    *((bits) + SDL_GetPixelFormatDetails(screen->format)->Gshift / 8) = g;
+                    *((bits) + SDL_GetPixelFormatDetails(screen->format)->Bshift / 8) = b;
                     }
                     break;
                 case 4:
@@ -760,12 +760,12 @@ void draw_line (SDL_Surface * screen, int x1, int y1, int x2, int y2,
                     *((Uint16 *) (bits)) = (Uint16) pixel;
                     break;
                 case 3:{           /* Format/endian independent */
-                        r = (pixel >> screen->format->Rshift) & 0xFF;
-                        g = (pixel >> screen->format->Gshift) & 0xFF;
-                        b = (pixel >> screen->format->Bshift) & 0xFF;
-                        *((bits) + screen->format->Rshift / 8) = r;
-                        *((bits) + screen->format->Gshift / 8) = g;
-                        *((bits) + screen->format->Bshift / 8) = b;
+                        r = (pixel >> SDL_GetPixelFormatDetails(screen->format)->Rshift) & 0xFF;
+                        g = (pixel >> SDL_GetPixelFormatDetails(screen->format)->Gshift) & 0xFF;
+                        b = (pixel >> SDL_GetPixelFormatDetails(screen->format)->Bshift) & 0xFF;
+                        *((bits) + SDL_GetPixelFormatDetails(screen->format)->Rshift / 8) = r;
+                        *((bits) + SDL_GetPixelFormatDetails(screen->format)->Gshift / 8) = g;
+                        *((bits) + SDL_GetPixelFormatDetails(screen->format)->Bshift / 8) = b;
                     }
                     break;
                 case 4:
@@ -796,12 +796,12 @@ void draw_line (SDL_Surface * screen, int x1, int y1, int x2, int y2,
             *((Uint16 *) (bits)) = (Uint16) pixel;
             break;
         case 3:{                   /* Format/endian independent */
-                r = (pixel >> screen->format->Rshift) & 0xFF;
-                g = (pixel >> screen->format->Gshift) & 0xFF;
-                b = (pixel >> screen->format->Bshift) & 0xFF;
-                *((bits) + screen->format->Rshift / 8) = r;
-                *((bits) + screen->format->Gshift / 8) = g;
-                *((bits) + screen->format->Bshift / 8) = b;
+                r = (pixel >> SDL_GetPixelFormatDetails(screen->format)->Rshift) & 0xFF;
+                g = (pixel >> SDL_GetPixelFormatDetails(screen->format)->Gshift) & 0xFF;
+                b = (pixel >> SDL_GetPixelFormatDetails(screen->format)->Bshift) & 0xFF;
+                *((bits) + SDL_GetPixelFormatDetails(screen->format)->Rshift / 8) = r;
+                *((bits) + SDL_GetPixelFormatDetails(screen->format)->Gshift / 8) = g;
+                *((bits) + SDL_GetPixelFormatDetails(screen->format)->Bshift / 8) = b;
             }
             break;
         case 4:

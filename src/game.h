@@ -24,7 +24,12 @@
 #ifndef GAME_H
 #define GAME_H
 
-#include "SDL.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <SDL3/SDL.h>
+#include "sdl12_compat.h"
 
 #include "console.h"
 #include "ldat.h"

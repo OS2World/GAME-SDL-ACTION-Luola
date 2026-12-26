@@ -33,7 +33,7 @@
 #include "parser.h"
 
 #if HAVE_LIBSDL_MIXER
-#include "SDL/SDL_mixer.h"
+#include "sdl3_mixer_compat.h"
 #else
 #define MIX_DEFAULT_FREQUENCY 0
 #endif

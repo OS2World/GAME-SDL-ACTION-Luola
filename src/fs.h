@@ -25,7 +25,12 @@
 #define FILESYSTEM_H
 
 #include <stdio.h>
-#include "SDL.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <SDL3/SDL.h>
+#include "sdl12_compat.h"
 
 #include "ldat.h"
 
@@ -55,8 +60,8 @@ extern void check_homedir (void);
 extern SDL_Surface *load_image (const char *filename, int allownull,
                                 Transparency transparency);
 
-/* This function loads the image from SDL_RWops */
-extern SDL_Surface *load_image_rw (SDL_RWops * rw, int allownull,
+/* This function loads the image from SDL_IOStream */
+extern SDL_Surface *load_image_rw (SDL_IOStream * rw, int allownull,
                                    Transparency transparency);
 
 /* Load an array of images with sequential index numbers from an LDAT file. */

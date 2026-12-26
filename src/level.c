@@ -116,7 +116,7 @@ static void draw_stars (SDL_Rect * cam, SDL_Rect * targ)
         col =
             (Uint8 *) lev_level.terrain->pixels +
             y * lev_level.terrain->pitch +
-            x * lev_level.terrain->format->BytesPerPixel;
+            x * SDL_BYTESPERPIXEL(lev_level.terrain->format);
         if (x < lev_level.width && y < lev_level.height)
           if (lev_level.solid[x][y] == TER_FREE && col[0] < 5 && col[1] < 5 && col[2] < 5)
             putpixel (screen, targ->x + lev_stars[r].x,
@@ -223,14 +223,14 @@ void load_level (struct LevelFile *lev) {
     /* Get water colour */
     tmpcol = &defaultwater;
     find_color(TER_WATER,lev->settings->palette.entries,
-            collmap->format->palette,&tmpcol);
+            SDL_GetSurfacePalette(collmap),&tmpcol);
     lev_watercol = map_rgba(tmpcol->r, tmpcol->g, tmpcol->b,0xff);
     /* Calculate underwater clay colour */
     col_clay_uw = map_rgba((tmpcol->r+255)/2, (tmpcol->r+200)/2, (tmpcol->r+128)/2, 0xff);
     /* Get snow colour */
     tmpcol = NULL;
     find_color(TER_SNOW,lev->settings->palette.entries,
-            collmap->format->palette,&tmpcol);
+            SDL_GetSurfacePalette(collmap),&tmpcol);
     if (tmpcol) {
         col_snow = map_rgba(tmpcol->r, tmpcol->g, tmpcol->b,0xff);
     }
@@ -263,8 +263,7 @@ void load_level (struct LevelFile *lev) {
                         Uint8 r,g,b;
                         lev_level.base[lev_level.base_area].x=x;
                         lev_level.base[lev_level.base_area].y=y;
-                        SDL_GetRGB(getpixel(lev_level.terrain,x,y),
-                                screen->format,
+                        SDL_GetRGB(getpixel(lev_level.terrain,x,y), SDL_GetPixelFormatDetails(screen->format), SDL_GetSurfacePalette(screen),
                                 &r,
                                 &g,
                                 &b);
@@ -282,7 +281,7 @@ void load_level (struct LevelFile *lev) {
             }
         }
     }
-    SDL_FreeSurface (collmap);
+    SDL_DestroySurface (collmap);
     /* Finalize the base regeneration buffer */
     if(lev_level.base) {
         lev_level.regen_timer = 0;
@@ -334,7 +333,7 @@ void unload_level (void)
 {
     int x;
     struct LevelEffects *next;
-    SDL_FreeSurface (lev_level.terrain);
+    SDL_DestroySurface (lev_level.terrain);
     for (x = 0; x < lev_level.width; x++)
         free (lev_level.solid[x]);
     free (lev_level.solid);
