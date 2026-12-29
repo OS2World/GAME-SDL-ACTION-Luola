@@ -61,6 +61,25 @@ Uint16 SDL12_Unicode(const SDL_Event *event);
 Uint32 SDL12_GetMouseState(int *x, int *y);
 /* SDL 1.2 SDL_GetKeyState() was indexed by key code: ask about one key instead */
 int    SDL12_KeyDown(SDL_Keycode key);
+void   SDL_WarpMouse(Uint16 x, Uint16 y);
+
+
+/* SDL 1.2 names of the keypad keys */
+#define SDLK_KP0 SDLK_KP_0
+#define SDLK_KP1 SDLK_KP_1
+#define SDLK_KP2 SDLK_KP_2
+#define SDLK_KP3 SDLK_KP_3
+#define SDLK_KP4 SDLK_KP_4
+#define SDLK_KP5 SDLK_KP_5
+#define SDLK_KP6 SDLK_KP_6
+#define SDLK_KP7 SDLK_KP_7
+#define SDLK_KP8 SDLK_KP_8
+#define SDLK_KP9 SDLK_KP_9
+
+/* one palette serves as both the logical and the physical one */
+#define SDL_LOGPAL  0x01
+#define SDL_PHYSPAL 0x02
+#define SDL_SetPalette(s, flags, colors, first, n) SDL_SetColors((s), (colors), (first), (n))
 
 typedef SDL_Keymod  SDLMod;
 typedef SDL_Keycode SDLKey;
